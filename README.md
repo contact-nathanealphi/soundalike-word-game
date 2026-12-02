@@ -23,7 +23,7 @@ Serve `game/` with any static file server and open `index.html`. No build step, 
 
 - `game/index.html` — the page: sound card, spelling cards, score board, rules.
 - `game/style.css` — the listening-booth look; big type, feedback in words as well as color.
-- `game/src/words.js` — 123 homophone sets (270 words, 24 of them three-way, 12 in the boss tier) in three difficulty tiers, each with clues and sentences.
+- `game/src/words.js` — 128 homophone sets (288 words, 32 of them three-way, 15 in the boss tier) in three difficulty tiers, each with clues and sentences.
 - `game/src/engine.js` — deck building (including the date-seeded Daily Sound deck), judging and scoring with no screen attached.
 - `game/src/ui.js` — drawing rounds, input, the clock, start and end screens.
 - `tools/test-engine.mjs` — plays whole games through the engine in Node.

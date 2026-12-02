@@ -67,10 +67,10 @@ check('check/cheque pair present', SETS.some((s) => s.words.map((w) => w.w).join
 const tierOf = (w) => SETS.find((s) => s.words.some((e) => e.w === w))?.tier;
 check('cache is a tier-2 trap, not warm-up', tierOf('cache') === 2);
 check('hole/whole is tier-1 warm-up', tierOf('hole') === 1);
-check('tier counts stay 37/52/34',
+check('tier counts stay 37/54/37',
   SETS.filter((s) => s.tier === 1).length === 37 &&
-  SETS.filter((s) => s.tier === 2).length === 52 &&
-  SETS.filter((s) => s.tier === 3).length === 34);
+  SETS.filter((s) => s.tier === 2).length === 54 &&
+  SETS.filter((s) => s.tier === 3).length === 37);
 const sentenceOf = (w) => SETS.flatMap((s) => s.words).find((e) => e.w === w)?.sentence ?? '';
 check('byte sentence is a whole blank, not a suffix', sentenceOf('byte').includes('eight bits of data'));
 check('guerilla sentence cannot fit gorilla', sentenceOf('guerilla').includes('ambushed the patrol'));
@@ -243,14 +243,56 @@ check('share has 12 squares', [...shareLines[2]].length === 12);
 check('share squares match results', [...shareLines[2]].every((sq, i) => sq === (mixed.results[i].verdict.correct ? '🟩' : '🟥')));
 check('share reports revenge and endless', share.includes('Revenge: 2/3') && share.includes('Endless streak: 7'));
 
-// Round-4/5 depth: 123 verified sets (270 words), 24 three-way
-// sets, 12 of them in tier 3 so the FINAL SOUND boss pool stays
+// Round-4/5/7 depth: 128 verified sets (288 words), 32 three-way
+// sets, 15 of them in tier 3 so the FINAL SOUND boss pool stays
 // deep, and the Daily Sound deck — one seeded deck per date.
-check('library holds 123 sets', SETS.length === 123);
-check('library holds 270 words', SETS.reduce((n, s) => n + s.words.length, 0) === 270);
-check('24 three-way sets', SETS.filter((s) => s.words.length === 3).length === 24);
-check('12 tier-3 three-way sets for the boss',
-  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 12);
+check('library holds 128 sets', SETS.length === 128);
+check('library holds 288 words', SETS.reduce((n, s) => n + s.words.length, 0) === 288);
+check('32 three-way sets', SETS.filter((s) => s.words.length === 3).length === 32);
+check('15 tier-3 three-way sets for the boss',
+  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 15);
+// Round-7 triple depth: five new three-way sets and three pairs
+// grown into triples. Every new sentence carries a marker that
+// fits only its own spelling, never a sound-alike.
+for (const sound of ['HEEL', 'HOLY', 'WAIL', 'SEAR', 'ROOD']) {
+  check(`round-7 triple set ${sound} present`, allSounds.has(sound));
+}
+check('EYE grew into a three-way set',
+  SETS.find((s) => s.sound === 'EYE')?.words.map((w) => w.w).join() === 'eye,I,aye');
+check('FOR grew into a three-way set',
+  SETS.find((s) => s.sound === 'FOR')?.words.map((w) => w.w).join() === 'for,four,fore');
+check('WAIR grew into a three-way set',
+  SETS.find((s) => s.sound === 'WAIR')?.words.map((w) => w.w).join() === 'wear,where,ware');
+check('aye sentence cannot fit eye or I', sentenceOf('aye').includes('beat the nays'));
+check('fore sentence cannot fit for or four', sentenceOf('fore').includes('golfer shouted'));
+check('ware sentence cannot fit wear or where', sentenceOf('ware').includes('potter sold'));
+check('heal sentence cannot fit heel or he\'ll', sentenceOf('heal').includes('cut on his hand'));
+check('heel sentence cannot fit heal or he\'ll', sentenceOf('heel').includes('blister'));
+check('he\'ll sentence cannot fit heal or heel', sentenceOf("he'll").includes('be home before dinner'));
+check('holy sentence cannot fit wholly or holey', sentenceOf('holy').includes('prayed over'));
+check('wholly sentence cannot fit holy or holey', sentenceOf('wholly').includes('agree with your plan'));
+check('holey sentence cannot fit holy or wholly', sentenceOf('holey').includes('toes poked out'));
+check('wail sentence cannot fit whale or wale', sentenceOf('wail').includes('baby'));
+check('whale sentence cannot fit wail or wale', sentenceOf('whale').includes('surfaced'));
+check('wale sentence cannot fit wail or whale', sentenceOf('wale').includes('corduroy'));
+check('sear sentence cannot fit seer or sere', sentenceOf('sear').includes('steak'));
+check('seer sentence cannot fit sear or sere', sentenceOf('seer').includes('warned the king'));
+check('sere sentence cannot fit sear or seer', sentenceOf('sere').includes('crackled'));
+check('rude sentence cannot fit rued or rood', sentenceOf('rude').includes('interrupt'));
+check('rued sentence cannot fit rude or rood', sentenceOf('rued').includes('sold the family farm'));
+check('rood sentence cannot fit rude or rued', sentenceOf('rood').includes('carved wooden'));
+// The deeper boss pool is reachable, not just listed: across 100
+// seeded decks every one of the 15 tier-3 triples takes the boss
+// seat at least once, and decks carry three-way sets throughout.
+const bossesSeen = new Set();
+let tripleTotal = 0;
+for (let seed = 1; seed <= 100; seed++) {
+  const d = makeDeck(SETS, seed);
+  bossesSeen.add(d[11].sound);
+  tripleTotal += d.filter((r) => r.set.words.length === 3).length;
+}
+check('all 15 boss triples reachable across 100 decks', bossesSeen.size === 15);
+check('decks average at least 3.5 three-way sets', tripleTotal >= 350);
 check('no word appears in two sets', allWords.size === SETS.reduce((n, s) => n + s.words.length, 0));
 for (const sound of ['CENSER', 'EWE', 'SEAS']) {
   check(`round-5 boss set ${sound} present`, allSounds.has(sound));
@@ -313,10 +355,10 @@ check('plain share has no daily line', !share.includes('Daily Sound'));
 // report and verdict cue the UI stamps/captions must be computed
 // from the real sets and decks — never hand-typed claims.
 const stats = libraryStats(SETS);
-check('libraryStats sets = 123', stats.sets === 123);
-check('libraryStats words = 270', stats.words === 270);
-check('libraryStats triples = 24', stats.triples === 24);
-check('libraryStats boss triples = 12', stats.bossTriples === 12);
+check('libraryStats sets = 128', stats.sets === 128);
+check('libraryStats words = 288', stats.words === 288);
+check('libraryStats triples = 32', stats.triples === 32);
+check('libraryStats boss triples = 15', stats.bossTriples === 15);
 check('libraryStats matches SETS length', stats.sets === SETS.length);
 check('libraryStats words recount', stats.words === SETS.reduce((n, s) => n + s.words.length, 0));
 
@@ -329,15 +371,15 @@ for (const seed of [1, 7, 42, 99, 1234]) {
   check(`deckReport seed ${seed}: 12 sounds`, rep.sounds.length === 12);
 }
 const staged = deckReport(makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds), prevSounds);
-check('staged shot deck: boss PRAISE', staged.bossSound === 'PRAISE');
+check('staged shot deck: boss EWE', staged.bossSound === 'EWE');
 check('staged shot deck: triples counted', staged.triples === makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds).filter((r) => r.set.words.length === 3).length);
 const firstGame = deckReport(makeDeck(SETS, 7), []);
 check('first game: no previous', firstGame.hasPrevious === false && firstGame.bossRepeat === null && firstGame.repeatCount === 0);
 const returning = deckReport(makeDeck(SETS, 7), [makeDeck(SETS, 7)[11].sound, 'ZZZ-NOT-A-SOUND']);
 check('returning boss detected', returning.bossRepeat === true && returning.repeatCount === 1);
 const dailyRep = deckReport(makeDailyDeck(SETS, '2026-12-03'), []);
-check('daily 2026-12-03: boss EWE', dailyRep.bossSound === 'EWE');
-check('daily 2026-12-03: 4 three-way sets', dailyRep.triples === 4);
+check('daily 2026-12-03: boss PRAISE', dailyRep.bossSound === 'PRAISE');
+check('daily 2026-12-03: 5 three-way sets', dailyRep.triples === 5);
 check('daily report: no freshness claim', dailyRep.hasPrevious === false);
 
 const cueOk = verdictCue({ correct: true, kind: 'correct' }, {});

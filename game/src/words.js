@@ -25,6 +25,7 @@ export const SETS = [
   { sound: "EYE", tier: 1, words: [
     { w: "eye", clue: "the part of the body you see with", sentence: "Dust got in her ___." },
     { w: "I", clue: "the word you use for yourself", sentence: "___ am ready when you are." },
+    { w: "aye", clue: "a yes vote", sentence: "The motion passed: the ___ votes beat the nays." },
   ] },
   { sound: "TOO", tier: 1, words: [
     { w: "to", clue: "toward a place or person", sentence: "We walked ___ the park." },
@@ -47,6 +48,7 @@ export const SETS = [
   { sound: "FOR", tier: 1, words: [
     { w: "for", clue: "intended to belong to someone", sentence: "This gift is ___ you." },
     { w: "four", clue: "the number after three", sentence: "The table has ___ legs." },
+    { w: "fore", clue: "a golfer's shout of warning", sentence: "The golfer shouted ___ as his ball flew toward us." },
   ] },
   { sound: "HAIR", tier: 1, words: [
     { w: "hair", clue: "what grows on your head", sentence: "She tied her ___ in a braid." },
@@ -238,6 +240,7 @@ export const SETS = [
   { sound: "WAIR", tier: 2, words: [
     { w: "wear", clue: "to have clothes on your body", sentence: "___ a coat, it is cold." },
     { w: "where", clue: "asking about a place", sentence: "___ did you put the keys?" },
+    { w: "ware", clue: "goods made for selling", sentence: "The potter sold his ___ at the market." },
   ] },
   { sound: "CHEK", tier: 2, words: [
     { w: "check", clue: "to look over something to test it", sentence: "Please ___ your answers twice." },
@@ -380,6 +383,16 @@ export const SETS = [
     { w: "flu", clue: "an illness with fever and aches", sentence: "Half the class stayed home with the ___." },
     { w: "flue", clue: "the pipe that carries smoke from a fire", sentence: "Smoke rose through the ___." },
     { w: "flew", clue: "traveled through the air, in the past", sentence: "The bird ___ over the roof." },
+  ] },
+  { sound: "HEEL", tier: 2, words: [
+    { w: "heal", clue: "to get better after being hurt or sick", sentence: "The cut on his hand will ___ in a week." },
+    { w: "heel", clue: "the back part of your foot", sentence: "Her shoe rubbed a blister on her ___." },
+    { w: "he'll", clue: "he will, said quickly", sentence: "___ be home before dinner, he promised." },
+  ] },
+  { sound: "HOLY", tier: 2, words: [
+    { w: "holy", clue: "sacred, connected with a god or religion", sentence: "The monks prayed over the ___ book at the altar." },
+    { w: "wholly", clue: "completely, in every way", sentence: "I ___ agree with your plan." },
+    { w: "holey", clue: "full of holes", sentence: "His socks were so ___ that his toes poked out." },
   ] },
   // ---- tier 3: the sneaky ones — three-way sets and spelling traps ----
   { sound: "PAIR", tier: 3, words: [
@@ -529,5 +542,20 @@ export const SETS = [
     { w: "seas", clue: "oceans and large bodies of salt water", sentence: "The ship crossed rough ___ for nine days." },
     { w: "sees", clue: "notices with the eyes", sentence: "She ___ the mountain from her kitchen window." },
     { w: "seize", clue: "to grab suddenly", sentence: "___ the rope before it slips away." },
+  ] },
+  { sound: "WAIL", tier: 3, words: [
+    { w: "wail", clue: "to cry out loudly in pain or grief", sentence: "We heard the baby ___ all night long." },
+    { w: "whale", clue: "the largest sea animal, a mammal", sentence: "A blue ___ surfaced beside our boat." },
+    { w: "wale", clue: "a raised ridge in woven cloth", sentence: "The corduroy's ___ runs in neat ridges." },
+  ] },
+  { sound: "SEAR", tier: 3, words: [
+    { w: "sear", clue: "to burn the surface quickly with fierce heat", sentence: "___ the steak for one minute on each side." },
+    { w: "seer", clue: "a person who claims to foresee the future", sentence: "The ___ warned the king of a coming storm." },
+    { w: "sere", clue: "dry and withered, like autumn leaves", sentence: "The ___ leaves crackled under our boots." },
+  ] },
+  { sound: "ROOD", tier: 3, words: [
+    { w: "rude", clue: "not polite, showing bad manners", sentence: "It is ___ to interrupt someone mid-sentence." },
+    { w: "rued", clue: "regretted bitterly, in the past", sentence: "He ___ the day he sold the family farm." },
+    { w: "rood", clue: "a carved cross or crucifix in a church", sentence: "A carved wooden ___ hung above the church door." },
   ] },
 ];

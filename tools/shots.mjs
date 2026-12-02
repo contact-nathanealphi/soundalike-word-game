@@ -95,7 +95,7 @@ await page.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
 // Start screen proof: computed library numbers + fresh-deck line.
 const statsText = await page.$eval('.stats-strip', (e) => e.textContent);
 const proofText = await page.$eval('.proof-line', (e) => e.textContent);
-const sawStats = ['123', '270', '24', '12'].every((n) => statsText.includes(n)) && proofText.includes('FRESH DECK');
+const sawStats = ['128', '288', '32', '15'].every((n) => statsText.includes(n)) && proofText.includes('FRESH DECK');
 console.log(`smoke: start stats+proof=${sawStats} (${statsText.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
 await page.click('#start-btn');
 let roundsPlayed = 0;
