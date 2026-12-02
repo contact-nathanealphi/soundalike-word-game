@@ -22,6 +22,9 @@ import {
   streakTitle,
   summarize,
   shareText,
+  libraryStats,
+  deckReport,
+  verdictCue,
 } from '../game/src/engine.js';
 
 let checks = 0;
@@ -305,6 +308,48 @@ check('all 365 daily decks of 2027 are distinct', dailyDecks.size === 365);
 const dailyShare = shareText(mixed.summary, mixed.results, { daily: '2026-12-03' });
 check('daily share names the date', dailyShare.includes('Daily Sound · 2026-12-03'));
 check('plain share has no daily line', !share.includes('Daily Sound'));
+
+// On-screen proof numbers (round 6): the library counts, deck
+// report and verdict cue the UI stamps/captions must be computed
+// from the real sets and decks — never hand-typed claims.
+const stats = libraryStats(SETS);
+check('libraryStats sets = 123', stats.sets === 123);
+check('libraryStats words = 270', stats.words === 270);
+check('libraryStats triples = 24', stats.triples === 24);
+check('libraryStats boss triples = 12', stats.bossTriples === 12);
+check('libraryStats matches SETS length', stats.sets === SETS.length);
+check('libraryStats words recount', stats.words === SETS.reduce((n, s) => n + s.words.length, 0));
+
+const prevSounds = makeDeck(SETS, 4242).map((r) => r.sound);
+for (const seed of [1, 7, 42, 99, 1234]) {
+  const rep = deckReport(makeDeck(SETS, seed, ROUNDS_PER_GAME, prevSounds), prevSounds);
+  check(`deckReport seed ${seed}: fresh deck has 0 repeats`, rep.repeatCount === 0 && rep.repeats.length === 0);
+  check(`deckReport seed ${seed}: hasPrevious true`, rep.hasPrevious === true);
+  check(`deckReport seed ${seed}: boss is new`, rep.bossRepeat === false);
+  check(`deckReport seed ${seed}: 12 sounds`, rep.sounds.length === 12);
+}
+const staged = deckReport(makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds), prevSounds);
+check('staged shot deck: boss PRAISE', staged.bossSound === 'PRAISE');
+check('staged shot deck: triples counted', staged.triples === makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds).filter((r) => r.set.words.length === 3).length);
+const firstGame = deckReport(makeDeck(SETS, 7), []);
+check('first game: no previous', firstGame.hasPrevious === false && firstGame.bossRepeat === null && firstGame.repeatCount === 0);
+const returning = deckReport(makeDeck(SETS, 7), [makeDeck(SETS, 7)[11].sound, 'ZZZ-NOT-A-SOUND']);
+check('returning boss detected', returning.bossRepeat === true && returning.repeatCount === 1);
+const dailyRep = deckReport(makeDailyDeck(SETS, '2026-12-03'), []);
+check('daily 2026-12-03: boss EWE', dailyRep.bossSound === 'EWE');
+check('daily 2026-12-03: 4 three-way sets', dailyRep.triples === 4);
+check('daily report: no freshness claim', dailyRep.hasPrevious === false);
+
+const cueOk = verdictCue({ correct: true, kind: 'correct' }, {});
+check('cue correct: two rising notes', cueOk.kind === 'correct' && cueOk.notes.join(',') === '660,880');
+const cueBoss = verdictCue({ correct: true, kind: 'correct' }, { boss: true });
+check('cue boss-correct: three notes', cueBoss.kind === 'boss-correct' && cueBoss.notes.join(',') === '660,880,1320');
+const cueWrong = verdictCue({ correct: false, kind: 'wrong-word' }, {});
+check('cue wrong: one low buzz', cueWrong.kind === 'wrong' && cueWrong.notes.join(',') === '170');
+const cueTimeout = verdictCue({ correct: false, kind: 'timeout' }, {});
+check('cue timeout: one low buzz', cueTimeout.kind === 'timeout' && cueTimeout.notes.join(',') === '170');
+check('cue labels name the frequencies',
+  cueOk.label.includes('660') && cueBoss.label.includes('1320') && cueWrong.label.includes('170'));
 
 console.log(`engine test: ${checks - failures}/${checks} checks passed (${SETS.length} sets)`);
 if (failures > 0) process.exit(1);

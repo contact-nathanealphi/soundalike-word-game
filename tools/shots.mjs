@@ -92,6 +92,11 @@ for (const [scene, file] of SCENES) {
 // Smoke test: play a real game start to finish, then the revenge
 // rounds and endless mode the results screen offers.
 await page.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
+// Start screen proof: computed library numbers + fresh-deck line.
+const statsText = await page.$eval('.stats-strip', (e) => e.textContent);
+const proofText = await page.$eval('.proof-line', (e) => e.textContent);
+const sawStats = ['123', '270', '24', '12'].every((n) => statsText.includes(n)) && proofText.includes('FRESH DECK');
+console.log(`smoke: start stats+proof=${sawStats} (${statsText.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
 await page.click('#start-btn');
 let roundsPlayed = 0;
 let sawCorrect = false;
@@ -102,12 +107,19 @@ let sawHardBadge = false;
 let sawBossBadge = false;
 let sawHiddenClue = false;
 let sawBreakdown = false;
+let sawFreshStamp = false;
+let sawBossStamp = false;
+let sawCue = false;
+let cueSample = '';
 for (let i = 0; i < 12; i++) {
   const options = await page.$$eval('.option', (els) => els.map((e) => e.dataset.word));
   if (options.length < 2) throw new Error(`round ${i + 1}: expected spelling cards, got ${options.length}`);
   const badge = await page.$eval('#round-badge', (e) => e.textContent);
   if (badge.includes('HARD')) sawHardBadge = true;
   if (badge.includes('FINAL SOUND')) sawBossBadge = true;
+  const stamp = await page.$eval('#deck-stamp', (e) => e.textContent);
+  if (stamp.includes('FRESH DECK')) sawFreshStamp = true;
+  if (badge.includes('FINAL SOUND') && stamp.includes('BOSS')) sawBossStamp = true;
   const clue = await page.$eval('#clue-text', (e) => e.textContent);
   if (clue.includes('hidden')) sawHiddenClue = true;
   if (i === 1) {
@@ -129,6 +141,11 @@ for (let i = 0; i < 12; i++) {
     sawBreakdown = true;
   }
   if (head.includes('Right sound, wrong word')) sawWrongWord = true;
+  const cue = await page.$eval('.cue-line', (e) => e.textContent).catch(() => '');
+  if (cue.includes('Verdict tone') || cue.includes('Sound off') || cue.includes('unavailable')) {
+    sawCue = true;
+    cueSample = cue.trim();
+  }
   roundsPlayed++;
   await page.click('#next-btn');
 }
@@ -141,6 +158,9 @@ console.log(`smoke: ${roundsPlayed} rounds played, final ${finalScore.trim()}`);
 console.log(`smoke: correct-feedback=${sawCorrect} wrong-word-feedback=${sawWrongWord} typed=${sawTyped} keyboard=${sawKeyboard}`);
 console.log(`smoke: hard-badge=${sawHardBadge} boss-badge=${sawBossBadge} hidden-clue=${sawHiddenClue} share-text=${sawShare}`);
 console.log(`smoke: end screen mentions grade: ${/PERFECT EAR|WORDSMITH|SOUND SLEUTH|ECHO ROOKIE|STATIC/.test(finalText)}`);
+const deckLine = await page.$eval('.deck-line', (e) => e.textContent);
+const sawDeckLine = deckLine.includes('Deck: 12 sounds') && deckLine.includes('FINAL SOUND');
+console.log(`smoke: fresh-stamp=${sawFreshStamp} boss-stamp=${sawBossStamp} cue=${sawCue} (${cueSample}) deck-line=${sawDeckLine} (${deckLine.replace(/\s+/g, ' ').trim()})`);
 
 // Revenge rounds, when the run left misses to avenge.
 let revengePlayed = 0;
@@ -199,6 +219,8 @@ if (!dailyBtnText.includes(todayStr)) throw new Error(`daily button lacks today'
 await page.click('#daily-btn');
 const dailyBadge = await page.$eval('#round-badge', (e) => e.textContent);
 if (!dailyBadge.includes('DAILY SOUND')) throw new Error(`daily badge missing: ${dailyBadge}`);
+const dailyStamp = await page.$eval('#deck-stamp', (e) => e.textContent);
+if (!dailyStamp.includes(`DAILY DECK ${todayStr}`)) throw new Error(`daily deck stamp missing: ${dailyStamp}`);
 for (let i = 0; i < 12; i++) {
   await page.click('.option >> nth=0');
   await page.waitForSelector('.feedback-box', { timeout: 3000 });
@@ -207,14 +229,15 @@ for (let i = 0; i < 12; i++) {
 await page.waitForSelector('.final-score', { timeout: 3000 });
 const dailyStats = await page.$eval('.final-stats', (e) => e.textContent);
 const dailyShareValue = await page.$eval('#share-text', (e) => e.value);
-const sawDaily = dailyStats.includes(`DAILY SOUND ${todayStr}`) && dailyShareValue.includes(`Daily Sound · ${todayStr}`);
-console.log(`smoke: daily-sound badge+stamp+share=${sawDaily} (${todayStr})`);
+const dailyDeckLine = await page.$eval('.deck-line', (e) => e.textContent);
+const sawDaily = dailyStats.includes(`DAILY SOUND ${todayStr}`) && dailyShareValue.includes(`Daily Sound · ${todayStr}`) && dailyDeckLine.includes('Daily deck, same for all');
+console.log(`smoke: daily-sound badge+stamp+share=${sawDaily} (${todayStr}) deck-line: ${dailyDeckLine.replace(/\s+/g, ' ').trim()}`);
 if (!sawDaily) throw new Error('daily sound stamp or share line missing');
 
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();

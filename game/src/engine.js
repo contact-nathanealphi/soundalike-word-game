@@ -290,3 +290,55 @@ export function shareText(summary, results, extra = {}) {
   lines.push("Right sound. Wrong word. Can your ears beat the spelling?");
   return lines.join("\n");
 }
+
+// Library counts shown on the start screen and in the README. They
+// are computed from the word list itself, so the numbers a player
+// reads can never drift from the sets actually in the game.
+export function libraryStats(sets) {
+  return {
+    sets: sets.length,
+    words: sets.reduce((n, s) => n + s.words.length, 0),
+    triples: sets.filter((s) => s.words.length === 3).length,
+    bossTriples: sets.filter((s) => s.tier === 3 && s.words.length === 3).length,
+  };
+}
+
+// What a dealt deck actually contains, measured against the sounds
+// of the player's previous game: how many sounds repeat, how many
+// three-way sets are in play, and whether the FINAL SOUND boss is
+// one the player already faced. The screen stamps these numbers
+// next to the round badge, so the fresh-deck promise is a measured
+// fact on screen, not a slogan.
+export function deckReport(deck, previousSounds = []) {
+  const prev = new Set(previousSounds);
+  const sounds = deck.map((r) => r.sound);
+  const repeats = sounds.filter((s) => prev.has(s));
+  const boss = deck.find((r) => r.boss) ?? deck[deck.length - 1];
+  return {
+    sounds,
+    repeats,
+    repeatCount: repeats.length,
+    hasPrevious: previousSounds.length > 0,
+    triples: deck.filter((r) => r.set.words.length === 3).length,
+    bossSound: boss?.sound ?? null,
+    bossRepeat: previousSounds.length > 0 && boss ? prev.has(boss.sound) : null,
+  };
+}
+
+// The verdict tone for an answer, as data: ui.js plays exactly
+// these notes and captions them on screen, so the caption a player
+// (or a screenshot) reads always matches the sound that was made.
+// Correct: two rising notes; a correct FINAL SOUND adds a third,
+// higher one; any miss (wrong word or timeout): one low buzz.
+export function verdictCue(verdict, round = {}) {
+  if (verdict.correct) {
+    return round.boss
+      ? { kind: "boss-correct", notes: [660, 880, 1320], label: "three rising notes — 660 → 880 → 1320 Hz" }
+      : { kind: "correct", notes: [660, 880], label: "two rising notes — 660 → 880 Hz" };
+  }
+  return {
+    kind: verdict.kind === "timeout" ? "timeout" : "wrong",
+    notes: [170],
+    label: "one low buzz — 170 Hz",
+  };
+}

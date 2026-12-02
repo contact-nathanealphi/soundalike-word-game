@@ -20,6 +20,9 @@ import {
   streakTitle,
   summarize,
   shareText,
+  libraryStats,
+  deckReport,
+  verdictCue,
 } from "./engine.js";
 
 const el = (id) => document.getElementById(id);
@@ -31,6 +34,8 @@ const els = {
   timerFill: el("timerfill"),
   soundWord: el("sound-word"),
   badge: el("round-badge"),
+  deckStamp: el("deck-stamp"),
+  soundBars: el("sound-bars"),
   clueText: el("clue-text"),
   sentenceLine: el("sentence-line"),
   options: el("options"),
@@ -98,6 +103,9 @@ const state = {
   playing: false,
   soundOn: true,
   audioCtx: null,
+  previousSounds: [], // sounds of the player's previous regular game
+  report: null, // deckReport of the current main deck
+  lastCue: null, // verdict cue actually played for the last answer
 };
 
 function currentRound() {
@@ -126,15 +134,22 @@ function beep(freq, at, dur, type = "sine") {
   osc.stop(t + dur);
 }
 
+// Plays the verdict tone engine.js describes and returns the cue
+// that was actually scheduled, so the feedback caption can name
+// the exact sound made. Returns null when nothing was played
+// (sound off, or no audio in this browser) — the caption then
+// says so instead of claiming a tone.
 function playVerdictSound(verdict, round) {
-  if (!state.audioCtx) return;
-  if (verdict.correct) {
+  const cue = verdictCue(verdict, round);
+  if (!state.soundOn || !state.audioCtx) return null;
+  if (cue.kind === "correct" || cue.kind === "boss-correct") {
     beep(660, 0, 0.12);
     beep(880, 0.1, 0.16);
-    if (round?.boss) beep(1320, 0.22, 0.2);
+    if (cue.kind === "boss-correct") beep(1320, 0.22, 0.2);
   } else {
     beep(170, 0, 0.22, "sawtooth");
   }
+  return cue;
 }
 
 function ensureAudio() {
@@ -163,6 +178,31 @@ function badgeText(round) {
   if (round.tier === 1) return `${daily}ROUND ${state.index + 1} · WARM-UP`;
   if (round.tier === 3) return `${daily}ROUND ${state.index + 1} · TRICKY PAIRS — CLUE STILL ON`;
   return `${daily}ROUND ${state.index + 1} · SOUND TRAPS`;
+}
+
+// The deck stamp under the round badge: measured facts about the
+// deck in play, recomputed from state.report (deckReport of the
+// actual deck vs the player's previous game). A regular deck
+// reports its real repeat count; the boss round adds whether this
+// FINAL SOUND is new to the player or a returning boss. A Daily
+// deck reports its seed instead — it never claims freshness.
+function deckStampText(round) {
+  if (state.phase === "revenge") return "REVENGE DECK · HARDEST MISSES FIRST";
+  if (state.phase === "endless") {
+    return `ENDLESS · NO REPEATS UNTIL ALL ${libraryStats(SETS).sets} SOUNDS HEARD`;
+  }
+  if (state.dailyDate) {
+    return `DAILY DECK ${state.dailyDate} · SAME 12 SOUNDS FOR ALL PLAYERS`;
+  }
+  const report = state.report;
+  if (!report || !report.hasPrevious) {
+    return round?.boss ? "FRESH DECK · FIRST GAME · FIRST BOSS" : "FRESH DECK · FIRST GAME — 12 NEW SOUNDS";
+  }
+  const repeats = `${report.repeatCount} REPEAT${report.repeatCount === 1 ? "" : "S"} VS LAST GAME`;
+  if (round?.boss) {
+    return `FRESH DECK · ${repeats} · BOSS ${report.bossRepeat ? "RETURNS" : "IS NEW"}: ${report.bossSound}`;
+  }
+  return `FRESH DECK · ${repeats}`;
 }
 
 function renderProgress() {
@@ -237,6 +277,10 @@ function renderRound() {
   els.badge.textContent = badgeText(round);
   els.badge.classList.toggle("badge-boss", !!round.boss);
   els.badge.classList.toggle("badge-hard", round.mode === "sentence" && !round.boss);
+  els.deckStamp.textContent = deckStampText(round);
+  els.deckStamp.classList.toggle("stamp-daily", !!state.dailyDate && state.phase === "main");
+  els.deckStamp.classList.toggle("stamp-boss", !!round.boss && state.phase === "main");
+  els.soundBars.classList.remove("bars-good", "bars-bad");
   els.soundWord.textContent = round.sound;
   els.clueText.textContent =
     round.mode === "sentence"
@@ -336,6 +380,21 @@ function showFeedback(verdict, pointsInfo, round) {
     pts.textContent = `+${pointsInfo.points} points (${breakdown}${title ? ` · ${title}` : ""})`;
     box.append(pts);
   }
+  // Caption the verdict tone that was actually played (state.lastCue
+  // is set by answer() from playVerdictSound's return). When no tone
+  // was played, the caption says why instead of claiming one. An
+  // unknown spelling keeps the round open and plays no tone, so it
+  // gets no caption.
+  if (verdict.kind !== "unknown") {
+    const cueLine = document.createElement("p");
+    cueLine.className = "cue-line";
+    cueLine.textContent = state.lastCue
+      ? `♪ Verdict tone: ${state.lastCue.label}`
+      : state.soundOn
+        ? "♪ Verdict tones unavailable in this browser"
+        : "♪ Sound off — verdict tones muted";
+    box.append(cueLine);
+  }
   els.feedback.innerHTML = "";
   els.feedback.append(box);
 }
@@ -367,7 +426,13 @@ function answer(pick) {
   }
   state.answered = true;
   stopClock();
-  playVerdictSound(verdict, round);
+  state.lastCue = playVerdictSound(verdict, round);
+  // The sound bars echo the verdict tone visually: green pulse for
+  // a right spelling, red for a miss — the same verdict the tone
+  // announces, visible even with the sound off.
+  els.soundBars.classList.remove("bars-good", "bars-bad");
+  void els.soundBars.offsetWidth;
+  els.soundBars.classList.add(verdict.correct ? "bars-good" : "bars-bad");
   const pointsInfo = scoreRound(verdict, state.secondsLeft, state.streak, round);
   const entry = {
     round,
@@ -470,9 +535,15 @@ function startGame(gameSeed, dailyDate = null) {
   ensureAudio();
   state.phase = "main";
   state.dailyDate = dailyDate;
+  // Capture the previous game's sounds BEFORE this deck overwrites
+  // the memory, then measure this deck against them: the stamp and
+  // the results deck line report these real numbers.
+  state.previousSounds = dailyDate ? [] : lastDeckSounds();
   state.deck = dailyDate
     ? makeDeck(SETS, gameSeed)
-    : makeDeck(SETS, gameSeed, ROUNDS_PER_GAME, lastDeckSounds());
+    : makeDeck(SETS, gameSeed, ROUNDS_PER_GAME, state.previousSounds);
+  state.report = deckReport(state.deck, state.previousSounds);
+  state.lastCue = null;
   if (!dailyDate) rememberDeck(state.deck);
   state.index = 0;
   state.results = [];
@@ -523,6 +594,21 @@ function startEndless() {
   els.typeInput.focus();
 }
 
+// The results deck line: what the deck just played actually held —
+// its three-way count, its FINAL SOUND boss, and (regular games)
+// how it measured against the player's previous game. All values
+// come from state.report, the deckReport of the real deck.
+function deckLineText() {
+  const report = state.report;
+  if (!report) return "";
+  const base = `Deck: 12 sounds · <strong>${report.triples} three-way</strong> · FINAL SOUND <strong>${report.bossSound}</strong>`;
+  if (state.dailyDate) {
+    return `${base} · Daily deck, same for all`;
+  }
+  if (!report.hasPrevious) return `${base} · first game — all 12 sounds new`;
+  return `${base} (${report.bossRepeat ? "returning boss" : "new boss"}) · ${report.repeatCount} repeat${report.repeatCount === 1 ? "" : "s"} vs last game`;
+}
+
 function showResults() {
   state.playing = false;
   stopClock();
@@ -566,6 +652,7 @@ function showResults() {
     <p class="overlay-sub">${summary.note}</p>
     <p class="final-score">${displayScore} of ${summary.maxScore} points</p>
     <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared (+${revengePoints})` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest} (+${state.endlessScore} endless points)` : ""}</p>
+    <p class="deck-line">${deckLineText()}</p>
     <div class="recap"><h3>THE PAIRS THAT FOOLED YOU</h3><ul>${recapItems}</ul></div>
     <div class="share-box">
       <label for="share-text">YOUR RESULT — COPY AND CHALLENGE A FRIEND</label>
@@ -604,6 +691,7 @@ function showResults() {
 }
 
 function showStart() {
+  const stats = libraryStats(SETS);
   const card = document.createElement("div");
   card.className = "overlay-card";
   card.innerHTML = `
@@ -614,8 +702,9 @@ function showStart() {
       <div class="example-pick good"><b>knight</b> ✓ right spelling<br><span>the soldier in armor</span></div>
       <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
-    <p class="stats-strip">${SETS.length} homophone sets · 12 ramping rounds · FINAL SOUND boss · Daily Sound · revenge · endless</p>
+    <p class="stats-strip"><strong>${stats.sets}</strong> sets · <strong>${stats.words}</strong> words · <strong>${stats.triples}</strong> three-way · <strong>${stats.bossTriples}</strong> boss triples<br>12 ramping rounds · FINAL SOUND · Daily Sound · revenge · endless</p>
     <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Round 9 turns tricky, rounds 10–11 hide the clue, and the clock tightens as you climb; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck a day — the same 12 sounds for every player.</p>
+    <p class="proof-line"><strong>Fresh deck every game:</strong> a new game steers around your last game's 12 sounds — the FRESH DECK stamp reports the repeat count. <strong>Tones:</strong> rising = right, buzz = wrong.</p>
     <div class="start-buttons">
       <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>
       <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${todayStr()}</button>
@@ -654,6 +743,10 @@ function stageShot() {
     return;
   }
   if (shot === "play") {
+    // Stage a real previous game first, so the FRESH DECK stamp in
+    // this shot reports a measured repeat count (this deck steered
+    // around that game's 12 sounds), not a first-game placeholder.
+    rememberDeck(makeDeck(SETS, 4242));
     startGame(seed);
     // Nine clean rounds, then freeze on round 10: a HARD
     // sentence-only round with a LEGENDARY EAR streak running.
@@ -668,6 +761,7 @@ function stageShot() {
     return;
   }
   if (shot === "feedback") {
+    rememberDeck(makeDeck(SETS, 4242));
     startGame(seed);
     state.secondsLeft = 11;
     const round = currentRound();
