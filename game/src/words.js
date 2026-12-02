@@ -6,7 +6,11 @@
 // tricky) so a game can ramp up instead of dealing at random.
 // Written for this game; homophone pairs are plain English facts,
 // checked to sound identical in common accents (near-misses whose
-// stress or vowels differ, like desert/dessert, are left out).
+// stress or vowels differ, like desert/dessert, are left out, as
+// are dialect-dependent spellings like check/cheque, where both
+// spellings are right somewhere). Every sentence is written so
+// only its own spelling can fill the blank — in the sentence-only
+// rounds the sentence alone must decide.
 
 export const SETS = [
   // ---- tier 1: everyday pairs most players have met ----
@@ -60,7 +64,7 @@ export const SETS = [
   ] },
   { sound: "DEER", tier: 1, words: [
     { w: "deer", clue: "a forest animal with antlers", sentence: "A ___ stepped onto the path." },
-    { w: "dear", clue: "loved, or a kind way to address someone", sentence: "My ___ friend, thank you." },
+    { w: "dear", clue: "loved, or a kind way to address someone", sentence: "She wrote 'My ___ Mother' at the top of the letter." },
   ] },
   { sound: "TAIL", tier: 1, words: [
     { w: "tail", clue: "the part at the back of an animal", sentence: "The dog wagged its ___." },
@@ -242,9 +246,9 @@ export const SETS = [
     { w: "where", clue: "asking about a place", sentence: "___ did you put the keys?" },
     { w: "ware", clue: "goods made for selling", sentence: "The potter sold his ___ at the market." },
   ] },
-  { sound: "CHEK", tier: 2, words: [
-    { w: "check", clue: "to look over something to test it", sentence: "Please ___ your answers twice." },
-    { w: "cheque", clue: "a paper order to pay money from a bank", sentence: "He paid by ___." },
+  { sound: "BRIDAL", tier: 2, words: [
+    { w: "bridal", clue: "to do with a wedding", sentence: "The ___ shop sold dresses for weddings." },
+    { w: "bridle", clue: "the straps used to guide a horse", sentence: "She slipped the ___ over the horse's head." },
   ] },
   { sound: "EYE-UL", tier: 2, words: [
     { w: "aisle", clue: "a passage between rows of seats or shelves", sentence: "The bride walked down the ___." },
@@ -257,7 +261,7 @@ export const SETS = [
     { w: "site", clue: "a place where something is built or happens", sentence: "The ___ of the new school is empty land." },
   ] },
   { sound: "SENT", tier: 2, words: [
-    { w: "cent", clue: "one hundredth of a dollar", sentence: "It costs fifty ___s." },
+    { w: "cent", clue: "one hundredth of a dollar", sentence: "It costs fifty ___s — half a dollar." },
     { w: "scent", clue: "a smell, pleasant or not", sentence: "The ___ of roses filled the room." },
     { w: "sent", clue: "caused something to go, in the past", sentence: "She ___ the letter yesterday." },
   ] },
@@ -449,7 +453,7 @@ export const SETS = [
   ] },
   { sound: "GER-IL-A", tier: 3, words: [
     { w: "gorilla", clue: "a very large strong ape", sentence: "The ___ beat its chest." },
-    { w: "guerilla", clue: "a fighter in a small unofficial army", sentence: "The ___ ambushed the patrol from the hills." },
+    { w: "guerilla", clue: "a fighter in a small unofficial army", sentence: "The ___ unit ambushed the patrol from the hills." },
   ] },
   { sound: "PAL-UT", tier: 3, words: [
     { w: "palate", clue: "the roof of the mouth, or sense of taste", sentence: "The spice pleased her ___." },
@@ -487,7 +491,7 @@ export const SETS = [
     { w: "veil", clue: "a cloth worn over the face", sentence: "The bride lifted her ___." },
   ] },
   { sound: "WAIVE", tier: 3, words: [
-    { w: "waive", clue: "to give up a right or claim", sentence: "The bank will ___ the fee." },
+    { w: "waive", clue: "to give up a right or claim", sentence: "The bank will ___ the fee, so she pays nothing." },
     { w: "wave", clue: "a moving ridge of water, or a hand greeting", sentence: "A ___ crashed on the shore." },
   ] },
   { sound: "ALTAR", tier: 3, words: [
@@ -508,11 +512,11 @@ export const SETS = [
   ] },
   { sound: "COUNSEL", tier: 3, words: [
     { w: "council", clue: "a group chosen to govern or advise", sentence: "The town ___ voted on the new road." },
-    { w: "counsel", clue: "advice, or a lawyer", sentence: "She sought ___ before signing." },
+    { w: "counsel", clue: "advice, or a lawyer", sentence: "She sought ___ from her lawyer before signing." },
   ] },
   { sound: "GAMBLE", tier: 3, words: [
     { w: "gamble", clue: "to risk money on a chance", sentence: "He refused to ___ away his savings." },
-    { w: "gambol", clue: "to skip and play happily", sentence: "Lambs ___ in the spring field." },
+    { w: "gambol", clue: "to skip and play happily", sentence: "Lambs ___ in the spring field, kicking their heels." },
   ] },
   { sound: "NAVAL", tier: 3, words: [
     { w: "naval", clue: "to do with warships and the sea", sentence: "The ___ base guarded the harbor." },
@@ -546,7 +550,7 @@ export const SETS = [
   { sound: "WAIL", tier: 3, words: [
     { w: "wail", clue: "to cry out loudly in pain or grief", sentence: "We heard the baby ___ all night long." },
     { w: "whale", clue: "the largest sea animal, a mammal", sentence: "A blue ___ surfaced beside our boat." },
-    { w: "wale", clue: "a raised ridge in woven cloth", sentence: "The corduroy's ___ runs in neat ridges." },
+    { w: "wale", clue: "a raised ridge in woven cloth", sentence: "The corduroy's ___s run in neat ridges." },
   ] },
   { sound: "SEAR", tier: 3, words: [
     { w: "sear", clue: "to burn the surface quickly with fierce heat", sentence: "___ the steak for one minute on each side." },

@@ -60,8 +60,12 @@ check('tier 3 has a three-word set for the boss', SETS.some((s) => s.tier === 3 
 // Known non-homophones must stay out (stress/vowel traps).
 const allWords = new Set(SETS.flatMap((s) => s.words.map((w) => w.w)));
 check('desert/dessert near-miss excluded', !allWords.has('dessert'));
-check('cheek is not paired with cheque', !SETS.some((s) => s.words.some((w) => w.w === 'cheek')));
-check('check/cheque pair present', SETS.some((s) => s.words.map((w) => w.w).join() === 'check,cheque'));
+check('cheek is not in the library', !SETS.some((s) => s.words.some((w) => w.w === 'cheek')));
+// Round-8 fairness fix: check/cheque is dialect-dependent (both
+// spellings name the same bank paper somewhere), so the pair is
+// out and bridal/bridle takes its tier-2 seat instead.
+check('dialect-dependent cheque excluded', !allWords.has('cheque') && !allWords.has('check'));
+check('bridal/bridle pair present', SETS.some((s) => s.words.map((w) => w.w).join() === 'bridal,bridle'));
 // Round-3 content fixes: warm-up tiers hold only everyday pairs, and
 // sentences that two spellings could fill stay uniquely decidable.
 const tierOf = (w) => SETS.find((s) => s.words.some((e) => e.w === w))?.tier;
@@ -75,6 +79,20 @@ const sentenceOf = (w) => SETS.flatMap((s) => s.words).find((e) => e.w === w)?.s
 check('byte sentence is a whole blank, not a suffix', sentenceOf('byte').includes('eight bits of data'));
 check('guerilla sentence cannot fit gorilla', sentenceOf('guerilla').includes('ambushed the patrol'));
 check('sight sentence cannot fit site', sentenceOf('sight').includes('returned after the operation'));
+// Round-8 sentence audit: every rewritten sentence carries a
+// marker that fits only its own spelling, never a sound-alike,
+// so sentence-only rounds stay decidable without the clue.
+check('bridal sentence cannot fit bridle', sentenceOf('bridal').includes('dresses for weddings'));
+check('bridle sentence cannot fit bridal', sentenceOf('bridle').includes("horse's head"));
+check('dear sentence cannot fit deer', sentenceOf('dear').includes('top of the letter'));
+check('cent sentence cannot fit scent or sent', sentenceOf('cent').includes('half a dollar'));
+check('guerilla sentence locks human fighters', sentenceOf('guerilla').includes('unit ambushed'));
+check('gambol sentence cannot fit gamble', sentenceOf('gambol').includes('kicking their heels'));
+check('waive sentence cannot fit wave', sentenceOf('waive').includes('pays nothing'));
+check('counsel sentence cannot fit council', sentenceOf('counsel').includes('from her lawyer'));
+check('wale sentence cannot fit wail or whale', sentenceOf('wale').includes('run in neat ridges'));
+check('no sentence is shared by two words',
+  new Set(SETS.flatMap((s) => s.words.map((w) => w.sentence))).size === SETS.reduce((n, s) => n + s.words.length, 0));
 
 // Deck shape, determinism and the difficulty ramp.
 const deckA = makeDeck(SETS, 7);
