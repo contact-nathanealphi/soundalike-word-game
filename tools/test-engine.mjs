@@ -57,6 +57,19 @@ const allWords = new Set(SETS.flatMap((s) => s.words.map((w) => w.w)));
 check('desert/dessert near-miss excluded', !allWords.has('dessert'));
 check('cheek is not paired with cheque', !SETS.some((s) => s.words.some((w) => w.w === 'cheek')));
 check('check/cheque pair present', SETS.some((s) => s.words.map((w) => w.w).join() === 'check,cheque'));
+// Round-3 content fixes: warm-up tiers hold only everyday pairs, and
+// sentences that two spellings could fill stay uniquely decidable.
+const tierOf = (w) => SETS.find((s) => s.words.some((e) => e.w === w))?.tier;
+check('cache is a tier-2 trap, not warm-up', tierOf('cache') === 2);
+check('hole/whole is tier-1 warm-up', tierOf('hole') === 1);
+check('tier counts stay 29/42/22',
+  SETS.filter((s) => s.tier === 1).length === 29 &&
+  SETS.filter((s) => s.tier === 2).length === 42 &&
+  SETS.filter((s) => s.tier === 3).length === 22);
+const sentenceOf = (w) => SETS.flatMap((s) => s.words).find((e) => e.w === w)?.sentence ?? '';
+check('byte sentence is a whole blank, not a suffix', sentenceOf('byte').includes('eight bits of data'));
+check('guerilla sentence cannot fit gorilla', sentenceOf('guerilla').includes('ambushed the patrol'));
+check('sight sentence cannot fit site', sentenceOf('sight').includes('returned after the operation'));
 
 // Deck shape, determinism and the difficulty ramp.
 const deckA = makeDeck(SETS, 7);
@@ -91,6 +104,7 @@ check('homophone pick judged wrong-word', wrongVerdict.kind === 'wrong-word' && 
 check('wrong-word feedback names both meanings',
   wrongVerdict.detail.includes(round.target.w) && wrongVerdict.detail.includes(wrongWord));
 check('unknown spelling judged unknown', judgePick(round, 'zzzqq').kind === 'unknown');
+check('unknown feedback says the round is still open', judgePick(round, 'zzzqq').detail.includes('still open'));
 check('timeout judged timeout', judgeTimeout(round).kind === 'timeout');
 check('normalize strips apostrophes and case', normalizePick("  THEY'RE ") === 'theyre');
 const thair = SETS.find((s) => s.sound === 'THAIR');
@@ -107,6 +121,12 @@ check('wrong pick pays 0 and resets streak',
 check('streak 3 pays double', scoreRound({ correct: true }, 20, 2).multiplier === 2);
 check('streak 6 pays triple', scoreRound({ correct: true }, 20, 5).multiplier === 3);
 check('boss correct pays double again', scoreRound({ correct: true }, 15, 0, { boss: true }).points === 276);
+check('score exposes its speed breakdown',
+  scoreRound({ correct: true }, 20, 0).speed === 50 &&
+  scoreRound({ correct: true }, 10, 2).speed === 25 &&
+  scoreRound({ correct: true }, 10, 2).points === (100 + 25) * 2 &&
+  scoreRound({ correct: true }, 15, 5, { boss: true }).bossFactor === 2 &&
+  scoreRound({ correct: false }, 20, 5).speed === 0);
 check('revenge clear pays flat 75', scoreRound({ correct: true }, 3, 4, { revenge: true }).points === REVENGE_POINTS);
 check('revenge miss pays 0', scoreRound({ correct: false }, 3, 4, { revenge: true }).points === 0);
 check('streak titles escalate', streakTitle(3) === 'ON FIRE' && streakTitle(6) === 'UNSTOPPABLE' && streakTitle(9) === 'LEGENDARY EAR' && streakTitle(2) === '');

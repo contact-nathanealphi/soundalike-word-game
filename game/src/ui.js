@@ -59,7 +59,11 @@ const TIPS = [
 
 const params = new URLSearchParams(location.search);
 const shot = params.get("shot");
-const seed = Number(params.get("seed") ?? 7) || 7;
+// A fixed ?seed= keeps screenshots and tests reproducible; a plain
+// visit deals a fresh deck every load so replays stay surprising.
+const seed = params.has("seed")
+  ? Number(params.get("seed")) || 7
+  : Math.floor(Math.random() * 1e9) + 1;
 
 const state = {
   phase: "main", // main | revenge | endless
@@ -297,7 +301,7 @@ function showFeedback(verdict, pointsInfo, round) {
   box.className = `feedback-box ${verdict.correct ? "good" : "bad"}`;
   const head = document.createElement("p");
   head.className = "feedback-head";
-  head.textContent = `${verdict.correct ? "✓" : "✗"} ${verdict.headline}`;
+  head.textContent = `${verdict.correct ? "✓" : verdict.kind === "unknown" ? "↻" : "✗"} ${verdict.headline}`;
   const detail = document.createElement("p");
   detail.className = "feedback-detail";
   detail.textContent = verdict.detail;
@@ -306,12 +310,17 @@ function showFeedback(verdict, pointsInfo, round) {
     const pts = document.createElement("p");
     pts.className = "feedback-points";
     const title = streakTitle(pointsInfo.streak);
-    const extras = [];
-    if (round?.revenge) extras.push("revenge cleared");
-    if (round?.boss) extras.push("FINAL SOUND double");
-    if (pointsInfo.multiplier > 1) extras.push(`streak ×${pointsInfo.streak} pays ${pointsInfo.multiplier}×`);
-    if (title) extras.push(title);
-    pts.textContent = `+${pointsInfo.points} points${extras.length ? ` (${extras.join(" · ")})` : ""}`;
+    // Show the arithmetic, not just the total: base + speed, then
+    // the streak and boss multipliers that were applied.
+    let breakdown;
+    if (round?.revenge) {
+      breakdown = "revenge cleared";
+    } else {
+      breakdown = `100 + ${pointsInfo.speed} speed`;
+      if (pointsInfo.multiplier > 1) breakdown = `(${breakdown}) ×${pointsInfo.multiplier} streak`;
+      if (pointsInfo.bossFactor > 1) breakdown = `${breakdown} ×2 FINAL SOUND`;
+    }
+    pts.textContent = `+${pointsInfo.points} points (${breakdown}${title ? ` · ${title}` : ""})`;
     box.append(pts);
   }
   els.feedback.innerHTML = "";
@@ -550,8 +559,8 @@ function showStart() {
       <div class="example-pick good"><b>knight</b> ✓ right spelling<br><span>the soldier in armor</span></div>
       <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
-    <p class="stats-strip">${SETS.length} homophone sets · 12 rounds that ramp up · revenge rounds · endless streak</p>
-    <p class="overlay-rules"><strong>How to play:</strong> each round gives you a sound and a sentence with a blank. Pick the spelling card that matches the meaning (click, keys 1–3, or type it and press Enter) before the clock runs out. Every card sounds correct — only one spelling is. Rounds 9–11 hide the clue; the FINAL SOUND pays double on 15 seconds. Correct picks pay 100+ points; streaks of 3+ pay double, 6+ triple. After 12 rounds: your grade, a copyable result, revenge rounds against the pairs that fooled you, and an endless streak mode.</p>
+    <p class="stats-strip">${SETS.length} homophone sets · 12 ramping rounds · FINAL SOUND boss · revenge · endless</p>
+    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Rounds 9–11 hide the clue; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak.</p>
     <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);

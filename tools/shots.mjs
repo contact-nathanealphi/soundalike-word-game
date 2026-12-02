@@ -100,6 +100,7 @@ let sawKeyboard = false;
 let sawHardBadge = false;
 let sawBossBadge = false;
 let sawHiddenClue = false;
+let sawBreakdown = false;
 for (let i = 0; i < 12; i++) {
   const options = await page.$$eval('.option', (els) => els.map((e) => e.dataset.word));
   if (options.length < 2) throw new Error(`round ${i + 1}: expected spelling cards, got ${options.length}`);
@@ -120,7 +121,12 @@ for (let i = 0; i < 12; i++) {
   }
   await page.waitForSelector('.feedback-box', { timeout: 3000 });
   const head = await page.$eval('.feedback-head', (e) => e.textContent);
-  if (head.includes('right spelling')) sawCorrect = true;
+  if (head.includes('right spelling')) {
+    sawCorrect = true;
+    const pts = await page.$eval('.feedback-points', (e) => e.textContent);
+    if (!pts.includes('100 +')) throw new Error(`round ${i + 1}: points line lacks breakdown: ${pts}`);
+    sawBreakdown = true;
+  }
   if (head.includes('Right sound, wrong word')) sawWrongWord = true;
   roundsPlayed++;
   await page.click('#next-btn');
@@ -184,7 +190,7 @@ console.log(`smoke: endless ended on a miss=${endlessEnded}`);
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !endlessEnded) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();

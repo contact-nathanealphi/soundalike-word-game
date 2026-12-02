@@ -110,7 +110,7 @@ html, body {
 #answer-side { display: flex; flex-direction: column; }
 #scoring-strip {
   margin-top: auto;
-  padding-top: 9px;
+  padding-top: 7px;
   border-top: 2px solid var(--line);
   font-size: 16.5px;
   color: var(--muted);
@@ -210,7 +210,7 @@ html, body {
 .chip-bad { border-color: var(--red); color: var(--red); }
 .chip-empty { color: var(--muted); border-style: dashed; }
 #tip-line {
-  margin: 7px 0 0;
+  margin: 5px 0 0;
   font-size: 16.5px;
   color: var(--muted);
   border-left: 4px solid var(--amber);
@@ -219,7 +219,7 @@ html, body {
 }
 
 /* ---- options ---- */
-#options { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 9px; }
+#options { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 7px; }
 .option {
   display: flex;
   align-items: center;
@@ -230,7 +230,7 @@ html, body {
   color: var(--ink);
   border: 3px solid var(--line);
   border-radius: 14px;
-  padding: 10px 18px;
+  padding: 9px 18px;
   font-size: 31px;
   font-weight: 900;
   letter-spacing: 1px;
@@ -288,23 +288,23 @@ html, body {
   color: #241a05;
   cursor: pointer;
 }
-#next-btn { margin-top: 8px; width: 100%; font-size: 22px; }
+#next-btn { margin-top: 6px; width: 100%; font-size: 22px; padding: 7px 20px; }
 
 /* ---- feedback ---- */
-#feedback { margin-top: 11px; min-height: 0; }
+#feedback { margin-top: 6px; min-height: 0; }
 .feedback-box {
   border-radius: 14px;
-  padding: 10px 16px;
+  padding: 8px 16px;
   border: 3px solid var(--line);
   background: var(--panel-2);
 }
 .feedback-box.good { border-color: var(--green); background: var(--green-bg); }
 .feedback-box.bad { border-color: var(--red); background: var(--red-bg); }
-.feedback-head { font-size: 26px; font-weight: 900; margin: 0 0 4px; }
+.feedback-head { font-size: 30px; font-weight: 900; margin: 0 0 4px; }
 .feedback-box.good .feedback-head { color: var(--green); }
 .feedback-box.bad .feedback-head { color: var(--red); }
-.feedback-detail { font-size: 19.5px; margin: 0; line-height: 1.35; }
-.feedback-points { font-size: 20px; font-weight: 900; color: var(--amber); margin: 6px 0 0; }
+.feedback-detail { font-size: 21px; margin: 0; line-height: 1.35; }
+.feedback-points { font-size: 22px; font-weight: 900; color: var(--amber); margin: 6px 0 0; }
 
 /* ---- overlay screens (start / end) ---- */
 #overlay {
@@ -346,7 +346,7 @@ html, body {
   padding: 12px 16px;
   font-size: 19px;
 }
-.example-sound strong { color: var(--amber); font-size: 26px; }
+.example-sound strong { color: var(--amber); font-size: 30px; }
 .example-pick {
   border-radius: 12px;
   padding: 12px 16px;
@@ -357,7 +357,7 @@ html, body {
 .example-pick.good { border-color: var(--green); background: var(--green-bg); }
 .example-pick.bad { border-color: var(--red); background: var(--red-bg); }
 .example-pick b { font-size: 24px; }
-.example-pick span { font-size: 16.5px; color: var(--muted); }
+.example-pick span { font-size: 18px; color: var(--muted); }
 .stats-strip {
   margin: 4px 0 10px;
   padding: 9px 14px;
@@ -370,7 +370,7 @@ html, body {
   letter-spacing: 0.5px;
   text-align: center;
 }
-.overlay-rules { font-size: 19px; line-height: 1.5; margin: 10px 0 16px; }
+.overlay-rules { font-size: 20.5px; line-height: 1.45; margin: 10px 0 16px; }
 .share-box { margin: 10px 0 12px; }
 .share-box label {
   display: block;

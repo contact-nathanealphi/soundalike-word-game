@@ -108,13 +108,13 @@ export const SETS = [
     { w: "your", clue: "belonging to you", sentence: "Is this ___ coat?" },
     { w: "you're", clue: "short for 'you are'", sentence: "___ going to love this." },
   ] },
-  { sound: "KASH", tier: 1, words: [
-    { w: "cache", clue: "a hidden store of things, or stored computer data", sentence: "The browser cleared its ___." },
-    { w: "cash", clue: "money in coins and notes", sentence: "He paid in ___." },
+  { sound: "HOLE", tier: 1, words: [
+    { w: "hole", clue: "an opening or gap in something", sentence: "There is a ___ in my sock." },
+    { w: "whole", clue: "complete, with nothing missing", sentence: "He ate the ___ pizza." },
   ] },
   { sound: "BITE", tier: 1, words: [
     { w: "bite", clue: "to cut into something with your teeth", sentence: "Take a ___ of the apple." },
-    { w: "byte", clue: "a unit of computer data, eight bits", sentence: "The file is one mega___." },
+    { w: "byte", clue: "a unit of computer data, eight bits", sentence: "A ___ is eight bits of data." },
   ] },
   { sound: "THAIR", tier: 1, words: [
     { w: "their", clue: "belonging to them", sentence: "___ house is at the end of the street." },
@@ -187,9 +187,9 @@ export const SETS = [
     { w: "made", clue: "built or created, in the past", sentence: "She ___ a cake from scratch." },
     { w: "maid", clue: "a person hired to clean a house", sentence: "The ___ polished the silver." },
   ] },
-  { sound: "HOLE", tier: 2, words: [
-    { w: "hole", clue: "an opening or gap in something", sentence: "There is a ___ in my sock." },
-    { w: "whole", clue: "complete, with nothing missing", sentence: "He ate the ___ pizza." },
+  { sound: "KASH", tier: 2, words: [
+    { w: "cache", clue: "a hidden store of things, or stored computer data", sentence: "The browser cleared its ___." },
+    { w: "cash", clue: "money in coins and notes", sentence: "He paid in ___." },
   ] },
   { sound: "BARE", tier: 2, words: [
     { w: "bare", clue: "without covering, naked", sentence: "He walked with ___ feet." },
@@ -218,7 +218,7 @@ export const SETS = [
   ] },
   { sound: "SITE", tier: 2, words: [
     { w: "cite", clue: "to quote a source as evidence", sentence: "___ your sources in the essay." },
-    { w: "sight", clue: "the sense of seeing, or something seen", sentence: "The mountain was a lovely ___." },
+    { w: "sight", clue: "the sense of seeing, or something seen", sentence: "Her ___ returned after the operation." },
     { w: "site", clue: "a place where something is built or happens", sentence: "The ___ of the new school is empty land." },
   ] },
   { sound: "SENT", tier: 2, words: [
@@ -362,7 +362,7 @@ export const SETS = [
   ] },
   { sound: "GER-IL-A", tier: 3, words: [
     { w: "gorilla", clue: "a very large strong ape", sentence: "The ___ beat its chest." },
-    { w: "guerilla", clue: "a fighter in a small unofficial army", sentence: "The ___ hid in the hills." },
+    { w: "guerilla", clue: "a fighter in a small unofficial army", sentence: "The ___ ambushed the patrol from the hills." },
   ] },
   { sound: "PAL-UT", tier: 3, words: [
     { w: "palate", clue: "the roof of the mouth, or sense of taste", sentence: "The spice pleased her ___." },

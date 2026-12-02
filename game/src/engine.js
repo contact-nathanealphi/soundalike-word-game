@@ -146,7 +146,7 @@ export function judgePick(round, pick) {
       kind: "unknown",
       correct: false,
       headline: "That spelling is not on the table",
-      detail: "Pick one of the spelling cards, or type one of them exactly.",
+      detail: "The round is still open and the clock is running — pick a spelling card, or type one of them exactly.",
     };
   }
   if (picked.w === round.target.w) {
@@ -179,13 +179,13 @@ export function judgeTimeout(round) {
 // The FINAL SOUND boss round pays double again. Revenge rounds pay a
 // flat 75 — the prize is clearing the pair, not the clock.
 export function scoreRound(verdict, secondsLeft, streakBefore, round = {}) {
-  if (!verdict.correct) return { points: 0, streak: 0, multiplier: 1 };
+  if (!verdict.correct) return { points: 0, streak: 0, multiplier: 1, speed: 0, bossFactor: 1 };
   const streak = streakBefore + 1;
-  if (round.revenge) return { points: REVENGE_POINTS, streak, multiplier: 1 };
+  if (round.revenge) return { points: REVENGE_POINTS, streak, multiplier: 1, speed: 0, bossFactor: 1 };
   const multiplier = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
   const speed = Math.max(0, Math.min(50, Math.round(secondsLeft * 2.5)));
   const bossFactor = round.boss ? 2 : 1;
-  return { points: (100 + speed) * multiplier * bossFactor, streak, multiplier, bossFactor };
+  return { points: (100 + speed) * multiplier * bossFactor, streak, multiplier, speed, bossFactor };
 }
 
 export function streakTitle(streak) {
