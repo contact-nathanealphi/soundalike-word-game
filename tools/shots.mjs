@@ -1,8 +1,9 @@
 // shots.mjs — renders SOUNDALIKE's four entry screenshots from its
 // staged scenes (?shot=start|play|feedback|end) and smoke-tests the
 // real game in a browser: a full 12-round game played by clicking,
-// a typed answer, a wrong pick, keyboard picks, and a check that no
-// request leaves the local server and no page error occurs.
+// a typed answer, a wrong pick, keyboard picks, revenge and endless
+// modes, a full Daily Sound game, and a check that no request
+// leaves the local server and no page error occurs.
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -186,6 +187,29 @@ for (let i = 0; i < 10 && !endlessEnded; i++) {
   }
 }
 console.log(`smoke: endless ended on a miss=${endlessEnded}`);
+
+// Daily Sound: the start screen offers today's seeded deck, the
+// badge says so, and the results carry the date stamp + share line.
+await page.goto(`${base}/index.html`, { waitUntil: 'load' });
+const dailyBtnText = await page.$eval('#daily-btn', (e) => e.textContent);
+const today = new Date();
+const pad = (n) => String(n).padStart(2, '0');
+const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+if (!dailyBtnText.includes(todayStr)) throw new Error(`daily button lacks today's date: ${dailyBtnText}`);
+await page.click('#daily-btn');
+const dailyBadge = await page.$eval('#round-badge', (e) => e.textContent);
+if (!dailyBadge.includes('DAILY SOUND')) throw new Error(`daily badge missing: ${dailyBadge}`);
+for (let i = 0; i < 12; i++) {
+  await page.click('.option >> nth=0');
+  await page.waitForSelector('.feedback-box', { timeout: 3000 });
+  await page.click('#next-btn');
+}
+await page.waitForSelector('.final-score', { timeout: 3000 });
+const dailyStats = await page.$eval('.final-stats', (e) => e.textContent);
+const dailyShareValue = await page.$eval('#share-text', (e) => e.value);
+const sawDaily = dailyStats.includes(`DAILY SOUND ${todayStr}`) && dailyShareValue.includes(`Daily Sound · ${todayStr}`);
+console.log(`smoke: daily-sound badge+stamp+share=${sawDaily} (${todayStr})`);
+if (!sawDaily) throw new Error('daily sound stamp or share line missing');
 
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);

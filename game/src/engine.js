@@ -93,6 +93,25 @@ export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME) {
   return deck;
 }
 
+// Daily Sound: one seeded deck per calendar date, the same twelve
+// sounds for every player that day, so friends can compare scores
+// on identical rounds. The seed is a stable hash of the date text
+// ("2026-12-03"), so the same date always deals the same deck and
+// the next date deals a different one — no server, no network.
+export function dailySeed(dateStr) {
+  let hash = 2166136261;
+  const text = String(dateStr);
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) || 1;
+}
+
+export function makeDailyDeck(sets, dateStr) {
+  return makeDeck(sets, dailySeed(dateStr));
+}
+
 // After the main game, the pairs that fooled you strike back: up to
 // three missed sets return, each asking for a different word of the
 // set than the one you missed, so you must spell the other meaning.
@@ -231,6 +250,9 @@ export function shareText(summary, results, extra = {}) {
     `${summary.correct}/${results.length} spellings · ${summary.score} points · best streak ×${summary.bestStreak}`,
     squares,
   ];
+  if (extra.daily) {
+    lines.push(`Daily Sound · ${extra.daily} — same deck for every player`);
+  }
   if (extra.revengeTotal) {
     lines.push(`Revenge: ${extra.revengeCleared}/${extra.revengeTotal} pairs cleared`);
   }

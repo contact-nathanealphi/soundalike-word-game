@@ -13,6 +13,7 @@ English is full of words that sound identical but are spelled differently and me
 3. A correct spelling pays 100 points plus a speed bonus; a wrong pick tells you what that spelling actually means ("Right sound, wrong word!"). Streaks of 3+ pay double, 6+ triple.
 4. The 12 rounds ramp up: warm-up pairs, then sound traps, then hard rounds with the clue hidden, and a FINAL SOUND boss round that pays double in 15 seconds.
 5. After 12 rounds you get a grade (from STATIC to PERFECT EAR), a recap of every pair that fooled you, and a copyable result to challenge a friend. The pairs that fooled you strike back in revenge rounds (each asks for the other meaning), and an endless streak mode runs until your first miss.
+6. **Daily Sound** deals one seeded deck per day — the same 12 sounds for every player that day, stamped with the date on the results screen so friends can compare scores on identical rounds.
 
 ## Run it
 
@@ -22,8 +23,8 @@ Serve `game/` with any static file server and open `index.html`. No build step, 
 
 - `game/index.html` — the page: sound card, spelling cards, score board, rules.
 - `game/style.css` — the listening-booth look; big type, feedback in words as well as color.
-- `game/src/words.js` — 93 homophone sets (203 words) in three difficulty tiers, each with clues and sentences.
-- `game/src/engine.js` — deck building, judging and scoring with no screen attached.
+- `game/src/words.js` — 120 homophone sets (260 words, 20 of them three-way) in three difficulty tiers, each with clues and sentences.
+- `game/src/engine.js` — deck building (including the date-seeded Daily Sound deck), judging and scoring with no screen attached.
 - `game/src/ui.js` — drawing rounds, input, the clock, start and end screens.
 - `tools/test-engine.mjs` — plays whole games through the engine in Node.
 - `tools/shots.mjs` — renders the entry screenshots and smoke-tests a full game in a browser.

@@ -9,6 +9,7 @@ import {
   ROUNDS_PER_GAME,
   ROUND_SECONDS,
   makeDeck,
+  dailySeed,
   makeRevengeRounds,
   makeEndlessRound,
   endlessSeconds,
@@ -65,8 +66,17 @@ const seed = params.has("seed")
   ? Number(params.get("seed")) || 7
   : Math.floor(Math.random() * 1e9) + 1;
 
+// Today's date as YYYY-MM-DD in the player's own timezone — the
+// Daily Sound seed, so everyone playing today shares one deck.
+function todayStr() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 const state = {
   phase: "main", // main | revenge | endless
+  dailyDate: null, // set while a Daily Sound game is running
   deck: [],
   index: 0,
   results: [],
@@ -146,10 +156,11 @@ els.soundBtn.addEventListener("click", () => {
 function badgeText(round) {
   if (state.phase === "revenge") return "REVENGE — THE PAIR STRIKES BACK · +75";
   if (state.phase === "endless") return `ENDLESS — STREAK ×${state.endlessStreak} · ONE MISS ENDS IT`;
-  if (round.boss) return "FINAL SOUND — DOUBLE POINTS · 15 SECONDS";
-  if (round.mode === "sentence") return `ROUND ${state.index + 1} · HARD — SENTENCE ONLY, NO CLUE`;
-  if (round.tier === 1) return `ROUND ${state.index + 1} · WARM-UP`;
-  return `ROUND ${state.index + 1} · SOUND TRAPS`;
+  const daily = state.dailyDate ? "DAILY SOUND · " : "";
+  if (round.boss) return `${daily}FINAL SOUND — DOUBLE POINTS · 15 SECONDS`;
+  if (round.mode === "sentence") return `${daily}ROUND ${state.index + 1} · HARD — SENTENCE ONLY, NO CLUE`;
+  if (round.tier === 1) return `${daily}ROUND ${state.index + 1} · WARM-UP`;
+  return `${daily}ROUND ${state.index + 1} · SOUND TRAPS`;
 }
 
 function renderProgress() {
@@ -428,9 +439,10 @@ function nextRound() {
   els.typeInput.focus();
 }
 
-function startGame(gameSeed) {
+function startGame(gameSeed, dailyDate = null) {
   ensureAudio();
   state.phase = "main";
+  state.dailyDate = dailyDate;
   state.deck = makeDeck(SETS, gameSeed);
   state.index = 0;
   state.results = [];
@@ -444,6 +456,12 @@ function startGame(gameSeed) {
   state.playing = true;
   els.overlay.hidden = true;
   renderRound();
+}
+
+// Daily Sound: today's seeded deck — the same twelve sounds for
+// every player today, stamped with the date on the results screen.
+function startDaily(dateStr = todayStr()) {
+  startGame(dailySeed(dateStr), dateStr);
 }
 
 function startRevenge() {
@@ -490,6 +508,7 @@ function showResults() {
     { ...summary, score: displayScore },
     mainResults.slice(0, ROUNDS_PER_GAME),
     {
+      daily: state.dailyDate,
       revengeTotal: revengeDone ? revengeTotal : 0,
       revengeCleared,
       endlessBest: state.endlessBest,
@@ -510,7 +529,7 @@ function showResults() {
     <h2>${summary.grade}</h2>
     <p class="overlay-sub">${summary.note}</p>
     <p class="final-score">${displayScore} points</p>
-    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest}` : ""}</p>
+    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest}` : ""}</p>
     <div class="recap"><h3>THE PAIRS THAT FOOLED YOU</h3><ul>${recapItems}</ul></div>
     <div class="share-box">
       <label for="share-text">YOUR RESULT — COPY AND CHALLENGE A FRIEND</label>
@@ -559,13 +578,17 @@ function showStart() {
       <div class="example-pick good"><b>knight</b> ✓ right spelling<br><span>the soldier in armor</span></div>
       <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
-    <p class="stats-strip">${SETS.length} homophone sets · 12 ramping rounds · FINAL SOUND boss · revenge · endless</p>
-    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Rounds 9–11 hide the clue; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak.</p>
-    <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>`;
+    <p class="stats-strip">${SETS.length} homophone sets · 12 ramping rounds · FINAL SOUND boss · Daily Sound · revenge · endless</p>
+    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Rounds 9–11 hide the clue; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck a day — the same 12 sounds for every player.</p>
+    <div class="start-buttons">
+      <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>
+      <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${todayStr()}</button>
+    </div>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
   els.overlay.hidden = false;
   el("start-btn").addEventListener("click", () => startGame(seed));
+  el("daily-btn").addEventListener("click", () => startDaily());
 }
 
 els.nextBtn.addEventListener("click", nextRound);
@@ -617,7 +640,9 @@ function stageShot() {
     return;
   }
   if (shot === "end") {
-    startGame(seed);
+    // A Daily Sound result, so the shot shows the date stamp and
+    // the share line every player of that day would compare.
+    startDaily("2026-12-03");
     for (let i = 0; i < ROUNDS_PER_GAME; i++) {
       state.secondsLeft = 12;
       const round = currentRound();

@@ -9,6 +9,8 @@ import {
   BOSS_SECONDS,
   REVENGE_POINTS,
   makeDeck,
+  dailySeed,
+  makeDailyDeck,
   makeRevengeRounds,
   makeEndlessRound,
   endlessSeconds,
@@ -62,10 +64,10 @@ check('check/cheque pair present', SETS.some((s) => s.words.map((w) => w.w).join
 const tierOf = (w) => SETS.find((s) => s.words.some((e) => e.w === w))?.tier;
 check('cache is a tier-2 trap, not warm-up', tierOf('cache') === 2);
 check('hole/whole is tier-1 warm-up', tierOf('hole') === 1);
-check('tier counts stay 29/42/22',
-  SETS.filter((s) => s.tier === 1).length === 29 &&
-  SETS.filter((s) => s.tier === 2).length === 42 &&
-  SETS.filter((s) => s.tier === 3).length === 22);
+check('tier counts stay 37/52/31',
+  SETS.filter((s) => s.tier === 1).length === 37 &&
+  SETS.filter((s) => s.tier === 2).length === 52 &&
+  SETS.filter((s) => s.tier === 3).length === 31);
 const sentenceOf = (w) => SETS.flatMap((s) => s.words).find((e) => e.w === w)?.sentence ?? '';
 check('byte sentence is a whole blank, not a suffix', sentenceOf('byte').includes('eight bits of data'));
 check('guerilla sentence cannot fit gorilla', sentenceOf('guerilla').includes('ambushed the patrol'));
@@ -204,6 +206,58 @@ check('share counts spellings and score', shareLines[1].includes('6/12') && shar
 check('share has 12 squares', [...shareLines[2]].length === 12);
 check('share squares match results', [...shareLines[2]].every((sq, i) => sq === (mixed.results[i].verdict.correct ? '🟩' : '🟥')));
 check('share reports revenge and endless', share.includes('Revenge: 2/3') && share.includes('Endless streak: 7'));
+
+// Round-4 depth: 120 verified sets (260 words), 20 three-way sets,
+// 8 of them in tier 3 so the FINAL SOUND boss pool stays deep, and
+// the Daily Sound deck — one seeded deck per date.
+check('library holds 120 sets', SETS.length === 120);
+check('library holds 260 words', SETS.reduce((n, s) => n + s.words.length, 0) === 260);
+check('20 three-way sets', SETS.filter((s) => s.words.length === 3).length === 20);
+check('8 tier-3 three-way sets for the boss',
+  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 8);
+for (const sound of ['FEET', 'FLEE', 'GRATE', 'PALE', 'RING', 'SEAM', 'SOAR', 'WHINE',
+  'CUE', 'EARN', 'IDLE', 'LEEK', 'PIER', 'PROFIT', 'ROOT', 'SLAY', 'TEEM', 'FLU',
+  'ALTAR', 'BAZAAR', 'BERTH', 'CEREAL', 'COUNSEL', 'GAMBLE', 'NAVAL', 'PEDAL', 'PRAISE']) {
+  check(`round-4 set ${sound} present`, allSounds.has(sound));
+}
+// New sentences stay uniquely decidable in sentence-only rounds:
+// each marker fits only its own spelling, never its sound-alike.
+check('gambol sentence cannot fit gamble', sentenceOf('gambol').includes('Lambs'));
+check('flue sentence cannot fit flu or flew', sentenceOf('flue').includes('Smoke rose'));
+check('petal sentence cannot fit pedal or peddle', sentenceOf('petal').includes('fell from the rose'));
+check('preys sentence cannot fit praise or prays', sentenceOf('preys').includes('owl'));
+check('queue sentence cannot fit cue', sentenceOf('queue').includes('tickets'));
+check('bizarre sentence cannot fit bazaar', sentenceOf('bizarre').includes('talking fish'));
+check('navel sentence cannot fit naval', sentenceOf('navel').includes("baby's"));
+// Daily Sound: same date, same deck; next date, different deck;
+// every date of 2027 deals a valid ramping deck ending on a
+// three-spelling boss, and no two dates share a deck.
+check('daily seed is stable', dailySeed('2026-12-03') === dailySeed('2026-12-03'));
+check('daily seed changes with the date', dailySeed('2026-12-03') !== dailySeed('2026-12-04'));
+check('same date deals the same daily deck',
+  JSON.stringify(makeDailyDeck(SETS, '2026-12-03')) === JSON.stringify(makeDailyDeck(SETS, '2026-12-03')));
+check('next date deals a different daily deck',
+  JSON.stringify(makeDailyDeck(SETS, '2026-12-03')) !== JSON.stringify(makeDailyDeck(SETS, '2026-12-04')));
+const dailyDecks = new Set();
+let dailyValid = 0;
+for (let day = 0; day < 365; day++) {
+  const d = new Date(Date.UTC(2027, 0, 1 + day));
+  const dateStr = d.toISOString().slice(0, 10);
+  const deck = makeDailyDeck(SETS, dateStr);
+  const valid = deck.length === 12 &&
+    new Set(deck.map((r) => r.sound)).size === 12 &&
+    deck.slice(0, 4).every((r) => r.tier === 1 && r.mode === 'clue') &&
+    deck.slice(4, 8).every((r) => r.tier === 2 && r.mode === 'clue') &&
+    deck.slice(8, 11).every((r) => r.tier === 3 && r.mode === 'sentence') &&
+    deck[11].boss === true && deck[11].options.length === 3;
+  if (valid) dailyValid++;
+  dailyDecks.add(deck.map((r) => r.sound).join(','));
+}
+check('all 365 daily decks of 2027 are valid ramps', dailyValid === 365);
+check('all 365 daily decks of 2027 are distinct', dailyDecks.size === 365);
+const dailyShare = shareText(mixed.summary, mixed.results, { daily: '2026-12-03' });
+check('daily share names the date', dailyShare.includes('Daily Sound · 2026-12-03'));
+check('plain share has no daily line', !share.includes('Daily Sound'));
 
 console.log(`engine test: ${checks - failures}/${checks} checks passed (${SETS.length} sets)`);
 if (failures > 0) process.exit(1);

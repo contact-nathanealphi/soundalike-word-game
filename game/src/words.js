@@ -130,6 +130,38 @@ export const SETS = [
     { w: "tee", clue: "the small peg a golf ball sits on", sentence: "He placed the ball on the ___." },
   ] },
 
+  { sound: "FEET", tier: 1, words: [
+    { w: "feat", clue: "a brave or difficult act", sentence: "Climbing the cliff was quite a ___." },
+    { w: "feet", clue: "the parts of the body you stand on", sentence: "Her ___ ached after the long walk." },
+  ] },
+  { sound: "FLEE", tier: 1, words: [
+    { w: "flea", clue: "a tiny jumping insect", sentence: "The dog scratched at a ___." },
+    { w: "flee", clue: "to run away from danger", sentence: "They had to ___ the burning house." },
+  ] },
+  { sound: "GRATE", tier: 1, words: [
+    { w: "grate", clue: "a metal frame over a drain", sentence: "Leaves blocked the ___ in the street." },
+    { w: "great", clue: "very good, or very big", sentence: "We had a ___ time at the fair." },
+  ] },
+  { sound: "PALE", tier: 1, words: [
+    { w: "pail", clue: "a bucket", sentence: "She filled the ___ with water." },
+    { w: "pale", clue: "light in color", sentence: "His face went ___ with fear." },
+  ] },
+  { sound: "RING", tier: 1, words: [
+    { w: "ring", clue: "a circle of metal worn on a finger", sentence: "She wore a gold ___." },
+    { w: "wring", clue: "to twist and squeeze out water", sentence: "Please ___ the wet towel." },
+  ] },
+  { sound: "SEAM", tier: 1, words: [
+    { w: "seam", clue: "the line where two pieces of cloth join", sentence: "The ___ of his shirt split." },
+    { w: "seem", clue: "to appear to be", sentence: "You ___ tired today." },
+  ] },
+  { sound: "SOAR", tier: 1, words: [
+    { w: "soar", clue: "to fly high in the sky", sentence: "Eagles ___ above the cliffs." },
+    { w: "sore", clue: "painful", sentence: "My legs are ___ after the run." },
+  ] },
+  { sound: "WHINE", tier: 1, words: [
+    { w: "whine", clue: "a long, high complaining sound", sentence: "The puppy let out a ___." },
+    { w: "wine", clue: "a drink made from grapes", sentence: "They poured red ___ into the glass." },
+  ] },
   // ---- tier 2: familiar traps that still catch careful readers ----
   { sound: "NITE", tier: 2, words: [
     { w: "knight", clue: "a soldier in armor with a sword", sentence: "The ___ rode to the castle at dawn." },
@@ -308,6 +340,47 @@ export const SETS = [
     { w: "bred", clue: "raised animals or plants, in the past", sentence: "They ___ horses on the farm." },
   ] },
 
+  { sound: "CUE", tier: 2, words: [
+    { w: "cue", clue: "a signal to begin", sentence: "Wait for your ___ to speak." },
+    { w: "queue", clue: "a line of people waiting", sentence: "The ___ for tickets stretched around the block." },
+  ] },
+  { sound: "EARN", tier: 2, words: [
+    { w: "earn", clue: "to get money for work", sentence: "She works hard to ___ a living." },
+    { w: "urn", clue: "a tall vase, often for ashes", sentence: "The ___ stood on the mantelpiece." },
+  ] },
+  { sound: "IDLE", tier: 2, words: [
+    { w: "idle", clue: "not working or moving", sentence: "The factory stood ___ all winter." },
+    { w: "idol", clue: "a statue worshipped as a god", sentence: "They bowed before the golden ___." },
+  ] },
+  { sound: "LEEK", tier: 2, words: [
+    { w: "leak", clue: "a hole that lets liquid escape", sentence: "A ___ in the roof dripped all night." },
+    { w: "leek", clue: "a long green vegetable like an onion", sentence: "She chopped a ___ for the soup." },
+  ] },
+  { sound: "PIER", tier: 2, words: [
+    { w: "peer", clue: "to look closely", sentence: "He had to ___ through the fog." },
+    { w: "pier", clue: "a platform built out over water", sentence: "Boats were tied along the ___." },
+  ] },
+  { sound: "PROFIT", tier: 2, words: [
+    { w: "profit", clue: "money gained from selling", sentence: "The shop made a ___ this year." },
+    { w: "prophet", clue: "a person who predicts the future", sentence: "The ___ warned of a coming drought." },
+  ] },
+  { sound: "ROOT", tier: 2, words: [
+    { w: "root", clue: "the part of a plant under the ground", sentence: "The tree's ___ cracked the pavement." },
+    { w: "route", clue: "the way taken to get somewhere", sentence: "We took the coastal ___ home." },
+  ] },
+  { sound: "SLAY", tier: 2, words: [
+    { w: "slay", clue: "to kill, in old stories", sentence: "The knight rode out to ___ the dragon." },
+    { w: "sleigh", clue: "a sled pulled over snow", sentence: "The ___ glided across the frozen lake." },
+  ] },
+  { sound: "TEEM", tier: 2, words: [
+    { w: "team", clue: "a group playing or working together", sentence: "Our ___ won the game." },
+    { w: "teem", clue: "to be full of moving life", sentence: "The pond will ___ with tadpoles in spring." },
+  ] },
+  { sound: "FLU", tier: 2, words: [
+    { w: "flu", clue: "an illness with fever and aches", sentence: "Half the class stayed home with the ___." },
+    { w: "flue", clue: "the pipe that carries smoke from a fire", sentence: "Smoke rose through the ___." },
+    { w: "flew", clue: "traveled through the air, in the past", sentence: "The bird ___ over the roof." },
+  ] },
   // ---- tier 3: the sneaky ones — three-way sets and spelling traps ----
   { sound: "PAIR", tier: 3, words: [
     { w: "pair", clue: "two of something that go together", sentence: "He bought a ___ of shoes." },
@@ -402,5 +475,43 @@ export const SETS = [
   { sound: "WAIVE", tier: 3, words: [
     { w: "waive", clue: "to give up a right or claim", sentence: "The bank will ___ the fee." },
     { w: "wave", clue: "a moving ridge of water, or a hand greeting", sentence: "A ___ crashed on the shore." },
+  ] },
+  { sound: "ALTAR", tier: 3, words: [
+    { w: "altar", clue: "the table used in religious ceremonies", sentence: "Candles burned on the ___." },
+    { w: "alter", clue: "to change something", sentence: "We may ___ the plan tomorrow." },
+  ] },
+  { sound: "BAZAAR", tier: 3, words: [
+    { w: "bazaar", clue: "a market with many small stalls", sentence: "Spices filled the air of the ___." },
+    { w: "bizarre", clue: "very strange", sentence: "He told a ___ story about a talking fish." },
+  ] },
+  { sound: "BERTH", tier: 3, words: [
+    { w: "berth", clue: "a bed on a ship or train", sentence: "He slept in the lower ___." },
+    { w: "birth", clue: "the moment a baby is born", sentence: "The ___ of the foal happened at dawn." },
+  ] },
+  { sound: "CEREAL", tier: 3, words: [
+    { w: "cereal", clue: "grain food eaten with milk", sentence: "She poured ___ into the bowl." },
+    { w: "serial", clue: "happening in a series, one after another", sentence: "The ___ novel ran for a year in the paper." },
+  ] },
+  { sound: "COUNSEL", tier: 3, words: [
+    { w: "council", clue: "a group chosen to govern or advise", sentence: "The town ___ voted on the new road." },
+    { w: "counsel", clue: "advice, or a lawyer", sentence: "She sought ___ before signing." },
+  ] },
+  { sound: "GAMBLE", tier: 3, words: [
+    { w: "gamble", clue: "to risk money on a chance", sentence: "He refused to ___ away his savings." },
+    { w: "gambol", clue: "to skip and play happily", sentence: "Lambs ___ in the spring field." },
+  ] },
+  { sound: "NAVAL", tier: 3, words: [
+    { w: "naval", clue: "to do with warships and the sea", sentence: "The ___ base guarded the harbor." },
+    { w: "navel", clue: "the small hollow in the middle of the belly", sentence: "The baby's ___ healed in a week." },
+  ] },
+  { sound: "PEDAL", tier: 3, words: [
+    { w: "pedal", clue: "a lever pressed with the foot", sentence: "She pressed the ___ and the bike rolled." },
+    { w: "peddle", clue: "to sell goods by traveling around", sentence: "He used to ___ pots from village to village." },
+    { w: "petal", clue: "one of the colored parts of a flower", sentence: "A ___ fell from the rose." },
+  ] },
+  { sound: "PRAISE", tier: 3, words: [
+    { w: "praise", clue: "words that say someone did well", sentence: "The teacher gave ___ for the essay." },
+    { w: "prays", clue: "speaks to a god", sentence: "She ___ every night before sleep." },
+    { w: "preys", clue: "hunts other animals for food", sentence: "The owl ___ on mice at dusk." },
   ] },
 ];
