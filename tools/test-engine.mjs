@@ -325,10 +325,43 @@ check('seize sentence cannot fit seas or sees', sentenceOf('seize').includes('ro
 check('whether sentence cannot fit weather or wether', sentenceOf('whether').includes('do not know'));
 check('wether sentence cannot fit weather or whether', sentenceOf('wether').includes('grazed'));
 for (const sound of ['FEET', 'FLEE', 'GRATE', 'PALE', 'RING', 'SEAM', 'SOAR', 'WHINE',
-  'CUE', 'EARN', 'IDLE', 'LEEK', 'PIER', 'PROFIT', 'ROOT', 'SLAY', 'TEEM', 'FLU',
+  'CUE', 'EARN', 'IDLE', 'LEEK', 'PIER', 'PROFIT', 'SLAY', 'TEEM', 'FLU',
   'ALTAR', 'BAZAAR', 'BERTH', 'CEREAL', 'COUNSEL', 'GAMBLE', 'NAVAL', 'PEDAL', 'PRAISE']) {
   check(`round-4 set ${sound} present`, allSounds.has(sound));
 }
+// Round 10 fairness fixes: root/route only merges in some accents
+// (route is "rowt" for many speakers), so DYE replaces ROOT; no
+// clue may contain a sibling spelling (buy/passed once did); the
+// clue-hidden rounds always deal a three-spelling set; endless
+// falls back to the hardest tier still unheard, not the easiest.
+check('round-10 set DYE present', allSounds.has('DYE'));
+check('round-10 dialect-dependent ROOT removed', !allSounds.has('ROOT'));
+check('dye sentence cannot fit die', sentenceOf('dye').includes('red'));
+check('die sentence cannot fit dye', sentenceOf('die').includes('Plants'));
+let siblingClueLeaks = 0;
+for (const s of SETS) {
+  for (const w of s.words) {
+    for (const other of s.words) {
+      if (other !== w && new RegExp(`\\b${other.w.toLowerCase()}\\b`).test(w.clue.toLowerCase())) siblingClueLeaks++;
+    }
+  }
+}
+check('no clue contains a sibling spelling', siblingClueLeaks === 0);
+let sentenceTriples = 0;
+let minTriples = 99;
+for (let seed = 1; seed <= 200; seed++) {
+  const d = makeDeck(SETS, seed * 7919);
+  if (d[9].options.length === 3 && d[10].options.length === 3) sentenceTriples++;
+  minTriples = Math.min(minTriples, d.filter((r) => r.set.words.length === 3).length);
+}
+check('clue-hidden rounds always deal three spellings (200 seeds)', sentenceTriples === 200);
+check('every deck holds at least 3 three-way sets (200 seeds)', minTriples >= 3);
+const tier3Used = new Set(SETS.filter((s) => s.tier === 3).map((s) => s.sound));
+check('endless falls back to tier 2 when tier 3 is heard out',
+  makeEndlessRound(SETS, makeRng(5), tier3Used, 20).tier === 2);
+const tier32Used = new Set(SETS.filter((s) => s.tier >= 2).map((s) => s.sound));
+check('endless falls back to tier 1 only when tiers 3+2 are heard out',
+  makeEndlessRound(SETS, makeRng(5), tier32Used, 20).tier === 1);
 // New sentences stay uniquely decidable in sentence-only rounds:
 // each marker fits only its own spelling, never its sound-alike.
 check('gambol sentence cannot fit gamble', sentenceOf('gambol').includes('Lambs'));
@@ -389,7 +422,7 @@ for (const seed of [1, 7, 42, 99, 1234]) {
   check(`deckReport seed ${seed}: 12 sounds`, rep.sounds.length === 12);
 }
 const staged = deckReport(makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds), prevSounds);
-check('staged shot deck: boss EWE', staged.bossSound === 'EWE');
+check('staged shot deck: boss SEAR', staged.bossSound === 'SEAR');
 check('staged shot deck: triples counted', staged.triples === makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds).filter((r) => r.set.words.length === 3).length);
 const firstGame = deckReport(makeDeck(SETS, 7), []);
 check('first game: no previous', firstGame.hasPrevious === false && firstGame.bossRepeat === null && firstGame.repeatCount === 0);

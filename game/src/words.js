@@ -8,7 +8,8 @@
 // checked to sound identical in common accents (near-misses whose
 // stress or vowels differ, like desert/dessert, are left out, as
 // are dialect-dependent spellings like check/cheque, where both
-// spellings are right somewhere). Every sentence is written so
+// spellings are right somewhere, and pairs only some accents
+// merge, like root/route). Every sentence is written so
 // only its own spelling can fill the blank — in the sentence-only
 // rounds the sentence alone must decide.
 
@@ -39,7 +40,7 @@ export const SETS = [
   { sound: "BY", tier: 1, words: [
     { w: "by", clue: "next to, or done through someone", sentence: "The cat sat ___ the fire." },
     { w: "bye", clue: "a short word for goodbye", sentence: "She waved and said ___." },
-    { w: "buy", clue: "to get something by paying", sentence: "I need to ___ milk today." },
+    { w: "buy", clue: "to get something in exchange for money", sentence: "I need to ___ milk today." },
   ] },
   { sound: "WEEK", tier: 1, words: [
     { w: "week", clue: "seven days in a row", sentence: "We leave in one ___." },
@@ -311,7 +312,7 @@ export const SETS = [
     { w: "weigh", clue: "to measure how heavy something is", sentence: "___ the flour before mixing." },
   ] },
   { sound: "PAST", tier: 2, words: [
-    { w: "passed", clue: "went by, or succeeded, in the past", sentence: "The bus ___ without stopping." },
+    { w: "passed", clue: "went by, or succeeded on a test", sentence: "The bus ___ without stopping." },
     { w: "past", clue: "the time before now", sentence: "In the ___, letters took weeks." },
   ] },
   { sound: "NONE", tier: 2, words: [
@@ -371,9 +372,9 @@ export const SETS = [
     { w: "profit", clue: "money gained from selling", sentence: "The shop made a ___ this year." },
     { w: "prophet", clue: "a person who predicts the future", sentence: "The ___ warned of a coming drought." },
   ] },
-  { sound: "ROOT", tier: 2, words: [
-    { w: "root", clue: "the part of a plant under the ground", sentence: "The tree's ___ cracked the pavement." },
-    { w: "route", clue: "the way taken to get somewhere", sentence: "We took the coastal ___ home." },
+  { sound: "DYE", tier: 2, words: [
+    { w: "dye", clue: "coloring liquid for cloth or hair", sentence: "She used red ___ on the shirt." },
+    { w: "die", clue: "to stop living", sentence: "Plants ___ without water." },
   ] },
   { sound: "SLAY", tier: 2, words: [
     { w: "slay", clue: "to kill, in old stories", sentence: "The knight rode out to ___ the dragon." },

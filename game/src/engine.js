@@ -56,7 +56,9 @@ export function makeRound(set, rng, opts = {}) {
 // A 12-round game that ramps in single steps: rounds 1-4 draw easy
 // sets with clues, 5-8 medium sets with clues, round 9 turns tricky
 // but keeps the clue (a bridge, so the tier jump and the clue jump
-// never land on the same round), rounds 10-11 hide the clue, and
+// never land on the same round), rounds 10-11 hide the clue and
+// always deal a three-spelling set (the three-way trap is
+// guaranteed where the game is hardest, never left to luck), and
 // round 12 is the FINAL SOUND — a tricky set (three spellings when
 // one is left) at double points on a 15-second clock. The clock
 // tightens as the game climbs: 20s, then 18s, then 16s, then 15s.
@@ -94,7 +96,7 @@ export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME, avoid = []) {
     if (n === rounds) {
       deck.push(makeRound(draw(3, true), rng, { mode: "sentence", boss: true }));
     } else if (n >= 10) {
-      deck.push(makeRound(draw(3), rng, { mode: "sentence", seconds: 16 }));
+      deck.push(makeRound(draw(3, true), rng, { mode: "sentence", seconds: 16 }));
     } else if (n === 9) {
       deck.push(makeRound(draw(3), rng, { seconds: 16 }));
     } else if (n >= 5) {
@@ -161,12 +163,18 @@ export function makeRevengeRounds(results, seed) {
 
 // Endless streak mode: one fresh set at a time, no repeats until the
 // whole library has been heard, harder sets as the streak grows.
+// When the wanted tier runs dry deep into a streak, the next
+// hardest tier still unheard steps in — difficulty eases one step
+// at a time instead of dropping straight to the easiest sets left.
 export function makeEndlessRound(sets, rng, usedSounds, streak) {
   const fresh = sets.filter((s) => !usedSounds.has(s.sound));
   const pool = fresh.length ? fresh : sets;
   const tierWanted = streak >= 8 ? 3 : streak >= 4 ? 2 : 1;
-  const tierPool = pool.filter((s) => s.tier === tierWanted);
-  const pickFrom = tierPool.length ? tierPool : pool;
+  let pickFrom = pool.filter((s) => s.tier === tierWanted);
+  for (let t = tierWanted - 1; t >= 1 && !pickFrom.length; t--) {
+    pickFrom = pool.filter((s) => s.tier === t);
+  }
+  if (!pickFrom.length) pickFrom = pool;
   const set = pickFrom[Math.floor(rng() * pickFrom.length)];
   return makeRound(set, rng, { mode: streak >= 6 ? "sentence" : "clue" });
 }
