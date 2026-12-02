@@ -424,6 +424,7 @@ export const SETS = [
   { sound: "WEATHER", tier: 3, words: [
     { w: "weather", clue: "rain, sun, wind and temperature outside", sentence: "The ___ turned cold overnight." },
     { w: "whether", clue: "asking if one thing or another", sentence: "I do not know ___ to go." },
+    { w: "wether", clue: "a castrated male sheep", sentence: "The ___ grazed quietly with the flock." },
   ] },
   { sound: "MORNING", tier: 3, words: [
     { w: "morning", clue: "the early part of the day", sentence: "We leave in the ___." },
@@ -513,5 +514,20 @@ export const SETS = [
     { w: "praise", clue: "words that say someone did well", sentence: "The teacher gave ___ for the essay." },
     { w: "prays", clue: "speaks to a god", sentence: "She ___ every night before sleep." },
     { w: "preys", clue: "hunts other animals for food", sentence: "The owl ___ on mice at dusk." },
+  ] },
+  { sound: "CENSER", tier: 3, words: [
+    { w: "censer", clue: "a vessel for burning incense", sentence: "The priest swung the ___ and incense smoke curled upward." },
+    { w: "censor", clue: "an official who cuts forbidden material", sentence: "The ___ removed two scenes from the film." },
+    { w: "sensor", clue: "a device that detects movement or light", sentence: "A motion ___ switched on the porch light." },
+  ] },
+  { sound: "EWE", tier: 3, words: [
+    { w: "ewe", clue: "a female sheep", sentence: "The ___ nursed her lamb in the pen." },
+    { w: "yew", clue: "an evergreen tree with red berries", sentence: "A ___ tree shaded the old churchyard." },
+    { w: "you", clue: "the person being spoken to", sentence: "___ are the winner of the raffle." },
+  ] },
+  { sound: "SEAS", tier: 3, words: [
+    { w: "seas", clue: "oceans and large bodies of salt water", sentence: "The ship crossed rough ___ for nine days." },
+    { w: "sees", clue: "notices with the eyes", sentence: "She ___ the mountain from her kitchen window." },
+    { w: "seize", clue: "to grab suddenly", sentence: "___ the rope before it slips away." },
   ] },
 ];

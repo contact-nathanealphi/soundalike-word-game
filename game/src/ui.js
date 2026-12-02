@@ -86,6 +86,7 @@ const state = {
   endlessUsed: new Set(),
   endlessStreak: 0,
   endlessBest: 0,
+  endlessScore: 0,
   endlessRound: null,
   endlessOver: false,
   score: 0,
@@ -160,6 +161,7 @@ function badgeText(round) {
   if (round.boss) return `${daily}FINAL SOUND — DOUBLE POINTS · 15 SECONDS`;
   if (round.mode === "sentence") return `${daily}ROUND ${state.index + 1} · HARD — SENTENCE ONLY, NO CLUE`;
   if (round.tier === 1) return `${daily}ROUND ${state.index + 1} · WARM-UP`;
+  if (round.tier === 3) return `${daily}ROUND ${state.index + 1} · TRICKY PAIRS — CLUE STILL ON`;
   return `${daily}ROUND ${state.index + 1} · SOUND TRAPS`;
 }
 
@@ -217,7 +219,7 @@ function renderProgress() {
 }
 
 function renderHud() {
-  els.score.textContent = String(state.score);
+  els.score.textContent = String(state.phase === "endless" ? state.endlessScore : state.score);
   els.streak.textContent = `×${state.phase === "endless" ? state.endlessStreak : state.streak}`;
   els.round.textContent = !state.playing
     ? `–/${ROUNDS_PER_GAME}`
@@ -379,7 +381,10 @@ function answer(pick) {
     if (verdict.correct) {
       state.endlessStreak += 1;
       state.endlessBest = Math.max(state.endlessBest, state.endlessStreak);
-      state.score += pointsInfo.points;
+      // Endless points live in their own tally: the 12-round score
+      // stays the 12-round score, so results and Daily Sound
+      // comparisons are never inflated by endless play.
+      state.endlessScore += pointsInfo.points;
     } else {
       state.endlessOver = true;
     }
@@ -439,17 +444,43 @@ function nextRound() {
   els.typeInput.focus();
 }
 
+// Sounds from the player's previous regular game, kept in
+// localStorage so a fresh deck can steer around them. Daily Sound
+// never reads or writes this — its deck is the date's alone.
+function lastDeckSounds() {
+  try {
+    const raw = localStorage.getItem("soundalike-last-deck");
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((s) => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberDeck(deck) {
+  try {
+    localStorage.setItem("soundalike-last-deck", JSON.stringify(deck.map((r) => r.sound)));
+  } catch {
+    // Storage can be unavailable (private mode, sandboxed frames);
+    // the game plays the same without the memory.
+  }
+}
+
 function startGame(gameSeed, dailyDate = null) {
   ensureAudio();
   state.phase = "main";
   state.dailyDate = dailyDate;
-  state.deck = makeDeck(SETS, gameSeed);
+  state.deck = dailyDate
+    ? makeDeck(SETS, gameSeed)
+    : makeDeck(SETS, gameSeed, ROUNDS_PER_GAME, lastDeckSounds());
+  if (!dailyDate) rememberDeck(state.deck);
   state.index = 0;
   state.results = [];
   state.revengeRounds = [];
   state.revengeResults = [];
   state.endlessBest = 0;
   state.endlessStreak = 0;
+  state.endlessScore = 0;
   state.endlessOver = false;
   state.score = 0;
   state.streak = 0;
@@ -480,6 +511,7 @@ function startEndless() {
   state.endlessRng = makeRng(Math.floor(Math.random() * 1e9) + 1);
   state.endlessUsed = new Set();
   state.endlessStreak = 0;
+  state.endlessScore = 0;
   state.endlessOver = false;
   state.streak = 0;
   state.playing = true;
@@ -496,16 +528,20 @@ function showResults() {
   stopClock();
   const mainResults = state.results.filter((r) => !r.round.revenge && !r.round.endless);
   const summary = summarize(mainResults);
-  const displayScore = state.score;
+  // The headline score is the 12-round score alone. Revenge and
+  // endless points are reported on their own lines below, never
+  // folded into the number friends compare.
+  const displayScore = summary.score;
   renderHud();
 
   const revengeTotal = state.revengeRounds.length;
   const revengeCleared = state.revengeResults.filter((r) => r.verdict.correct).length;
+  const revengePoints = state.revengeResults.reduce((sum, r) => sum + r.points, 0);
   const revengeDone = revengeTotal > 0 && state.revengeResults.length >= revengeTotal;
   const missedCount = summary.missed.length;
   const revengeOffer = !revengeDone && missedCount > 0 ? Math.min(3, missedCount) : 0;
   const share = shareText(
-    { ...summary, score: displayScore },
+    summary,
     mainResults.slice(0, ROUNDS_PER_GAME),
     {
       daily: state.dailyDate,
@@ -528,8 +564,8 @@ function showResults() {
   card.innerHTML = `
     <h2>${summary.grade}</h2>
     <p class="overlay-sub">${summary.note}</p>
-    <p class="final-score">${displayScore} points</p>
-    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest}` : ""}</p>
+    <p class="final-score">${displayScore} of ${summary.maxScore} points</p>
+    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared (+${revengePoints})` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest} (+${state.endlessScore} endless points)` : ""}</p>
     <div class="recap"><h3>THE PAIRS THAT FOOLED YOU</h3><ul>${recapItems}</ul></div>
     <div class="share-box">
       <label for="share-text">YOUR RESULT — COPY AND CHALLENGE A FRIEND</label>
@@ -579,7 +615,7 @@ function showStart() {
       <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
     <p class="stats-strip">${SETS.length} homophone sets · 12 ramping rounds · FINAL SOUND boss · Daily Sound · revenge · endless</p>
-    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Rounds 9–11 hide the clue; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck a day — the same 12 sounds for every player.</p>
+    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Round 9 turns tricky, rounds 10–11 hide the clue, and the clock tightens as you climb; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck a day — the same 12 sounds for every player.</p>
     <div class="start-buttons">
       <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>
       <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${todayStr()}</button>
@@ -619,9 +655,9 @@ function stageShot() {
   }
   if (shot === "play") {
     startGame(seed);
-    // Eight clean rounds, then freeze on round 9: a HARD
-    // sentence-only round with an UNSTOPPABLE streak running.
-    for (let i = 0; i < 8; i++) {
+    // Nine clean rounds, then freeze on round 10: a HARD
+    // sentence-only round with a LEGENDARY EAR streak running.
+    for (let i = 0; i < 9; i++) {
       state.secondsLeft = 14;
       answer(currentRound().target.w);
       state.index += 1;

@@ -9,10 +9,10 @@ English is full of words that sound identical but are spelled differently and me
 ## How to play
 
 1. Each round shows a sound ("SOUNDS LIKE: NITE"), a meaning clue ("a soldier in armor with a sword") and a sentence with a blank.
-2. Pick the spelling that matches the meaning — click a card, press keys 1–3, or type the word and press Enter. You have 20 seconds.
+2. Pick the spelling that matches the meaning — click a card, press keys 1–3, or type the word and press Enter. You have 20 seconds at first, less as the rounds harden.
 3. A correct spelling pays 100 points plus a speed bonus; a wrong pick tells you what that spelling actually means ("Right sound, wrong word!"). Streaks of 3+ pay double, 6+ triple.
-4. The 12 rounds ramp up: warm-up pairs, then sound traps, then hard rounds with the clue hidden, and a FINAL SOUND boss round that pays double in 15 seconds.
-5. After 12 rounds you get a grade (from STATIC to PERFECT EAR), a recap of every pair that fooled you, and a copyable result to challenge a friend. The pairs that fooled you strike back in revenge rounds (each asks for the other meaning), and an endless streak mode runs until your first miss.
+4. The 12 rounds ramp up in single steps: warm-up pairs, sound traps, a tricky round that keeps its clue, then hard rounds with the clue hidden — the clock tightening from 20s to 16s as you climb — and a FINAL SOUND boss round that pays double in 15 seconds. A fresh deck steers around the sounds of your previous game, so back-to-back games stay new.
+5. After 12 rounds you get a grade (from STATIC to PERFECT EAR), your score against the deck's ceiling ("1,560 of 4,583 points"), a recap of every pair that fooled you, and a copyable result to challenge a friend. The hardest pairs that fooled you strike back first in revenge rounds (each asks for the other meaning; revenge and endless points are tallied separately from the 12-round score), and an endless streak mode runs until your first miss.
 6. **Daily Sound** deals one seeded deck per day — the same 12 sounds for every player that day, stamped with the date on the results screen so friends can compare scores on identical rounds.
 
 ## Run it
@@ -23,7 +23,7 @@ Serve `game/` with any static file server and open `index.html`. No build step, 
 
 - `game/index.html` — the page: sound card, spelling cards, score board, rules.
 - `game/style.css` — the listening-booth look; big type, feedback in words as well as color.
-- `game/src/words.js` — 120 homophone sets (260 words, 20 of them three-way) in three difficulty tiers, each with clues and sentences.
+- `game/src/words.js` — 123 homophone sets (270 words, 24 of them three-way, 12 in the boss tier) in three difficulty tiers, each with clues and sentences.
 - `game/src/engine.js` — deck building (including the date-seeded Daily Sound deck), judging and scoring with no screen attached.
 - `game/src/ui.js` — drawing rounds, input, the clock, start and end screens.
 - `tools/test-engine.mjs` — plays whole games through the engine in Node.

@@ -49,16 +49,23 @@ export function makeRound(set, rng, opts = {}) {
     mode: opts.mode ?? "clue",
     boss: opts.boss ?? false,
     revenge: opts.revenge ?? false,
-    seconds: opts.boss ? BOSS_SECONDS : ROUND_SECONDS,
+    seconds: opts.seconds ?? (opts.boss ? BOSS_SECONDS : ROUND_SECONDS),
   };
 }
 
-// A 12-round game that ramps: rounds 1-4 draw easy sets, 5-8 medium,
-// 9-11 tricky with the clue hidden, and round 12 is the FINAL SOUND
-// — a tricky set (three spellings when one is left) at double points
-// on a 15-second clock.
-export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME) {
+// A 12-round game that ramps in single steps: rounds 1-4 draw easy
+// sets with clues, 5-8 medium sets with clues, round 9 turns tricky
+// but keeps the clue (a bridge, so the tier jump and the clue jump
+// never land on the same round), rounds 10-11 hide the clue, and
+// round 12 is the FINAL SOUND — a tricky set (three spellings when
+// one is left) at double points on a 15-second clock. The clock
+// tightens as the game climbs: 20s, then 18s, then 16s, then 15s.
+// `avoid` lists sounds from the player's previous game: draws prefer
+// fresh sets and only repeat a sound when its tier pool runs dry,
+// so back-to-back games feel new. Daily decks pass no avoid list.
+export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME, avoid = []) {
   const rng = makeRng(seed);
+  const avoidSet = new Set(avoid);
   const pools = {
     1: shuffled(sets.filter((s) => s.tier === 1), rng),
     2: shuffled(sets.filter((s) => s.tier === 2), rng),
@@ -68,10 +75,14 @@ export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME) {
   const used = new Set();
   function draw(tier, preferTriple = false) {
     const pool = pools[tier] ?? [];
+    const fresh = (s) => !used.has(s.sound) && !avoidSet.has(s.sound);
     let pick = preferTriple
-      ? pool.find((s) => !used.has(s.sound) && s.words.length === 3)
+      ? pool.find((s) => fresh(s) && s.words.length === 3) ??
+        pool.find((s) => !used.has(s.sound) && s.words.length === 3)
       : undefined;
+    pick = pick ?? pool.find(fresh);
     pick = pick ?? pool.find((s) => !used.has(s.sound));
+    pick = pick ?? fallback.find(fresh);
     pick = pick ?? fallback.find((s) => !used.has(s.sound));
     if (!pick) throw new Error("not enough homophone sets for a deck");
     used.add(pick.sound);
@@ -82,10 +93,12 @@ export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME) {
     const n = i + 1;
     if (n === rounds) {
       deck.push(makeRound(draw(3, true), rng, { mode: "sentence", boss: true }));
-    } else if (n >= 9) {
-      deck.push(makeRound(draw(3), rng, { mode: "sentence" }));
+    } else if (n >= 10) {
+      deck.push(makeRound(draw(3), rng, { mode: "sentence", seconds: 16 }));
+    } else if (n === 9) {
+      deck.push(makeRound(draw(3), rng, { seconds: 16 }));
     } else if (n >= 5) {
-      deck.push(makeRound(draw(2), rng));
+      deck.push(makeRound(draw(2), rng, { seconds: 18 }));
     } else {
       deck.push(makeRound(draw(1), rng));
     }
@@ -115,6 +128,9 @@ export function makeDailyDeck(sets, dateStr) {
 // After the main game, the pairs that fooled you strike back: up to
 // three missed sets return, each asking for a different word of the
 // set than the one you missed, so you must spell the other meaning.
+// The hardest misses return first — the FINAL SOUND boss, then the
+// clue-hidden rounds, then the rest — so the miss that stung most
+// is never crowded out by three early warm-up slips.
 export function makeRevengeRounds(results, seed) {
   const rng = makeRng(seed);
   const missedSets = [];
@@ -124,6 +140,8 @@ export function makeRevengeRounds(results, seed) {
     seen.add(r.round.sound);
     missedSets.push(r.round);
   }
+  const hardness = (round) => (round.boss ? 0 : round.mode === "sentence" ? 1 : 2);
+  missedSets.sort((a, b) => hardness(a) - hardness(b));
   return missedSets.slice(0, REVENGE_MAX).map((round) => {
     const others = round.set.words.filter((entry) => entry.w !== round.target.w);
     const target = others[Math.floor(rng() * others.length)];
@@ -238,7 +256,17 @@ export function summarize(results) {
     0,
   );
   const score = results.reduce((sum, r) => sum + r.points, 0);
-  return { correct, missed, bestStreak, score, ...gradeFor(correct, results.length) };
+  // The deck's ceiling: every round answered correctly the instant
+  // it appears, streak climbing all the way. Shown next to the
+  // score so a result reads as "1,854 of 4,320", not a bare number.
+  let maxStreak = 0;
+  let maxScore = 0;
+  for (const r of results) {
+    const info = scoreRound({ correct: true }, r.round.seconds ?? ROUND_SECONDS, maxStreak, r.round);
+    maxStreak = info.streak;
+    maxScore += info.points;
+  }
+  return { correct, missed, bestStreak, score, maxScore, ...gradeFor(correct, results.length) };
 }
 
 // A result line players can paste anywhere: grade, score, and a
@@ -247,7 +275,7 @@ export function shareText(summary, results, extra = {}) {
   const squares = results.map((r) => (r.verdict.correct ? "🟩" : "🟥")).join("");
   const lines = [
     `SOUNDALIKE — ${summary.grade}`,
-    `${summary.correct}/${results.length} spellings · ${summary.score} points · best streak ×${summary.bestStreak}`,
+    `${summary.correct}/${results.length} spellings · ${summary.score} of ${summary.maxScore} points · best streak ×${summary.bestStreak}`,
     squares,
   ];
   if (extra.daily) {

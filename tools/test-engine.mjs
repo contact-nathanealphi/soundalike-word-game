@@ -64,10 +64,10 @@ check('check/cheque pair present', SETS.some((s) => s.words.map((w) => w.w).join
 const tierOf = (w) => SETS.find((s) => s.words.some((e) => e.w === w))?.tier;
 check('cache is a tier-2 trap, not warm-up', tierOf('cache') === 2);
 check('hole/whole is tier-1 warm-up', tierOf('hole') === 1);
-check('tier counts stay 37/52/31',
+check('tier counts stay 37/52/34',
   SETS.filter((s) => s.tier === 1).length === 37 &&
   SETS.filter((s) => s.tier === 2).length === 52 &&
-  SETS.filter((s) => s.tier === 3).length === 31);
+  SETS.filter((s) => s.tier === 3).length === 34);
 const sentenceOf = (w) => SETS.flatMap((s) => s.words).find((e) => e.w === w)?.sentence ?? '';
 check('byte sentence is a whole blank, not a suffix', sentenceOf('byte').includes('eight bits of data'));
 check('guerilla sentence cannot fit gorilla', sentenceOf('guerilla').includes('ambushed the patrol'));
@@ -84,9 +84,10 @@ for (const round of deckA) {
   check(`round ${round.sound} target is an option`, round.options.includes(round.target.w));
   check(`round ${round.sound} options match set`, round.options.length === round.set.words.length);
 }
-check('rounds 1-4 are tier 1 with clues', deckA.slice(0, 4).every((r) => r.tier === 1 && r.mode === 'clue'));
-check('rounds 5-8 are tier 2 with clues', deckA.slice(4, 8).every((r) => r.tier === 2 && r.mode === 'clue'));
-check('rounds 9-11 are tier 3 sentence-only', deckA.slice(8, 11).every((r) => r.tier === 3 && r.mode === 'sentence'));
+check('rounds 1-4 are tier 1 with clues on a 20s clock', deckA.slice(0, 4).every((r) => r.tier === 1 && r.mode === 'clue' && r.seconds === 20));
+check('rounds 5-8 are tier 2 with clues on an 18s clock', deckA.slice(4, 8).every((r) => r.tier === 2 && r.mode === 'clue' && r.seconds === 18));
+check('round 9 is the tier-3 bridge: tricky set, clue still on, 16s', deckA[8].tier === 3 && deckA[8].mode === 'clue' && deckA[8].seconds === 16);
+check('rounds 10-11 are tier 3 sentence-only on a 16s clock', deckA.slice(9, 11).every((r) => r.tier === 3 && r.mode === 'sentence' && r.seconds === 16));
 const boss = deckA[11];
 check('round 12 is the boss', boss.boss === true && boss.tier === 3 && boss.mode === 'sentence');
 check('boss clock is 15s', boss.seconds === BOSS_SECONDS);
@@ -95,6 +96,20 @@ for (let seed = 1; seed <= 25; seed++) {
   const d = makeDeck(SETS, seed);
   check(`seed ${seed} deck ramps and ends on a boss`, d.length === 12 && d[11].boss && new Set(d.map((r) => r.sound)).size === 12);
 }
+// A deck that avoids the previous game's sounds shares no set with
+// it, still ramps, and still ends on a fresh three-spelling boss.
+for (let seed = 1; seed <= 25; seed++) {
+  const prev = makeDeck(SETS, seed);
+  const next = makeDeck(SETS, seed + 500, 12, prev.map((r) => r.sound));
+  const prevSounds = new Set(prev.map((r) => r.sound));
+  check(`seed ${seed} avoid-deck shares no set with the previous game`,
+    next.every((r) => !prevSounds.has(r.sound)) && next[11].boss && next[11].options.length === 3);
+}
+// Even an avoid list covering every tier-1 set cannot break a deck:
+// draws fall back to repeating sounds instead of failing.
+const allTier1 = SETS.filter((s) => s.tier === 1).map((s) => s.sound);
+const starved = makeDeck(SETS, 9, 12, allTier1);
+check('avoid list covering a whole tier still deals 12 rounds', starved.length === 12 && starved[11].boss);
 
 // Judging: correct, wrong-word, unknown spelling, timeout, and
 // typed answers that forgive case and apostrophes.
@@ -179,6 +194,18 @@ for (const r of revenge) {
   check(`revenge ${r.sound} flagged revenge with clue`, r.revenge === true && r.mode === 'clue');
 }
 check('perfect game earns no revenge', makeRevengeRounds(perfect.results, 5).length === 0);
+// The hardest misses strike back first: a missed FINAL SOUND boss
+// leads the revenge queue even when three earlier rounds were also
+// missed, and clue-hidden misses outrank warm-up slips.
+const bossMissGame = playGame(makeDeck(SETS, 31), (r) =>
+  r.boss || r.mode === 'sentence' || r.tier === 1
+    ? r.options.find((w) => w !== r.target.w)
+    : r.target.w);
+const bossRevenge = makeRevengeRounds(bossMissGame.results, 3);
+check('revenge leads with the missed boss', bossRevenge[0].boss === false && bossRevenge[0].sound === bossMissGame.results[11].round.sound);
+check('revenge queue after the boss holds sentence-mode misses',
+  bossRevenge.slice(1).every((r) => bossMissGame.results.find((x) => x.round.sound === r.sound).round.mode === 'sentence'));
+check('revenge still caps at 3 rounds', bossRevenge.length === 3);
 const revengeCleared = revenge.map((r) => ({ round: r, pick: r.target.w, verdict: judgePick(r, r.target.w), points: scoreRound(judgePick(r, r.target.w), 10, 0, r).points, streakAfter: 1 }));
 check('revenge clears pay 75 each', revengeCleared.every((r) => r.points === 75));
 
@@ -203,18 +230,37 @@ const share = shareText(mixed.summary, mixed.results, { revengeTotal: 3, revenge
 const shareLines = share.split('\n');
 check('share names the grade', shareLines[0].includes(mixed.summary.grade));
 check('share counts spellings and score', shareLines[1].includes('6/12') && shareLines[1].includes(String(mixed.summary.score)));
+check('share shows the deck ceiling next to the score', shareLines[1].includes(`of ${mixed.summary.maxScore} points`));
+check('maxScore is the instant-perfect ceiling above any real score',
+  perfect.summary.maxScore > perfect.summary.score && perfect.summary.maxScore > 4000);
+check('maxScore is identical for the same deck replayed',
+  summarize(perfect.results).maxScore === perfect.summary.maxScore);
+check('all-wrong game still reports its deck ceiling', allWrong.summary.maxScore === perfect.summary.maxScore);
 check('share has 12 squares', [...shareLines[2]].length === 12);
 check('share squares match results', [...shareLines[2]].every((sq, i) => sq === (mixed.results[i].verdict.correct ? '🟩' : '🟥')));
 check('share reports revenge and endless', share.includes('Revenge: 2/3') && share.includes('Endless streak: 7'));
 
-// Round-4 depth: 120 verified sets (260 words), 20 three-way sets,
-// 8 of them in tier 3 so the FINAL SOUND boss pool stays deep, and
-// the Daily Sound deck — one seeded deck per date.
-check('library holds 120 sets', SETS.length === 120);
-check('library holds 260 words', SETS.reduce((n, s) => n + s.words.length, 0) === 260);
-check('20 three-way sets', SETS.filter((s) => s.words.length === 3).length === 20);
-check('8 tier-3 three-way sets for the boss',
-  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 8);
+// Round-4/5 depth: 123 verified sets (270 words), 24 three-way
+// sets, 12 of them in tier 3 so the FINAL SOUND boss pool stays
+// deep, and the Daily Sound deck — one seeded deck per date.
+check('library holds 123 sets', SETS.length === 123);
+check('library holds 270 words', SETS.reduce((n, s) => n + s.words.length, 0) === 270);
+check('24 three-way sets', SETS.filter((s) => s.words.length === 3).length === 24);
+check('12 tier-3 three-way sets for the boss',
+  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 12);
+check('no word appears in two sets', allWords.size === SETS.reduce((n, s) => n + s.words.length, 0));
+for (const sound of ['CENSER', 'EWE', 'SEAS']) {
+  check(`round-5 boss set ${sound} present`, allSounds.has(sound));
+}
+check('WEATHER grew into a three-way boss set',
+  SETS.find((s) => s.sound === 'WEATHER')?.words.map((w) => w.w).join() === 'weather,whether,wether');
+check('sensor sentence cannot fit censor or censer', sentenceOf('sensor').includes('motion'));
+check('censer sentence cannot fit censor or sensor', sentenceOf('censer').includes('incense smoke'));
+check('ewe sentence cannot fit yew or you', sentenceOf('ewe').includes('nursed her lamb'));
+check('you sentence cannot fit ewe or yew', sentenceOf('you').includes('winner of the raffle'));
+check('seize sentence cannot fit seas or sees', sentenceOf('seize').includes('rope'));
+check('whether sentence cannot fit weather or wether', sentenceOf('whether').includes('do not know'));
+check('wether sentence cannot fit weather or whether', sentenceOf('wether').includes('grazed'));
 for (const sound of ['FEET', 'FLEE', 'GRATE', 'PALE', 'RING', 'SEAM', 'SOAR', 'WHINE',
   'CUE', 'EARN', 'IDLE', 'LEEK', 'PIER', 'PROFIT', 'ROOT', 'SLAY', 'TEEM', 'FLU',
   'ALTAR', 'BAZAAR', 'BERTH', 'CEREAL', 'COUNSEL', 'GAMBLE', 'NAVAL', 'PEDAL', 'PRAISE']) {
@@ -246,10 +292,11 @@ for (let day = 0; day < 365; day++) {
   const deck = makeDailyDeck(SETS, dateStr);
   const valid = deck.length === 12 &&
     new Set(deck.map((r) => r.sound)).size === 12 &&
-    deck.slice(0, 4).every((r) => r.tier === 1 && r.mode === 'clue') &&
-    deck.slice(4, 8).every((r) => r.tier === 2 && r.mode === 'clue') &&
-    deck.slice(8, 11).every((r) => r.tier === 3 && r.mode === 'sentence') &&
-    deck[11].boss === true && deck[11].options.length === 3;
+    deck.slice(0, 4).every((r) => r.tier === 1 && r.mode === 'clue' && r.seconds === 20) &&
+    deck.slice(4, 8).every((r) => r.tier === 2 && r.mode === 'clue' && r.seconds === 18) &&
+    deck[8].tier === 3 && deck[8].mode === 'clue' && deck[8].seconds === 16 &&
+    deck.slice(9, 11).every((r) => r.tier === 3 && r.mode === 'sentence' && r.seconds === 16) &&
+    deck[11].boss === true && deck[11].options.length === 3 && deck[11].seconds === 15;
   if (valid) dailyValid++;
   dailyDecks.add(deck.map((r) => r.sound).join(','));
 }
