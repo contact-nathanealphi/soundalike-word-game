@@ -1,17 +1,24 @@
 // ui.js — SOUNDALIKE's screen: draws the rounds engine.js decides,
-// takes clicks, keys and typed spellings, runs the 20-second clock,
-// and shows the start and end screens. The ?shot= scenes stage real
-// game states for the entry screenshots (same code, seeded deck).
+// takes clicks, keys and typed spellings, runs the clock, and shows
+// the start, results, revenge and endless screens. The ?shot=
+// scenes stage real game states for the entry screenshots (same
+// code, seeded deck).
 
 import { SETS } from "./words.js";
 import {
   ROUNDS_PER_GAME,
   ROUND_SECONDS,
   makeDeck,
+  makeRevengeRounds,
+  makeEndlessRound,
+  endlessSeconds,
+  makeRng,
   judgePick,
   judgeTimeout,
   scoreRound,
+  streakTitle,
   summarize,
+  shareText,
 } from "./engine.js";
 
 const el = (id) => document.getElementById(id);
@@ -22,6 +29,7 @@ const els = {
   time: el("hud-time"),
   timerFill: el("timerfill"),
   soundWord: el("sound-word"),
+  badge: el("round-badge"),
   clueText: el("clue-text"),
   sentenceLine: el("sentence-line"),
   options: el("options"),
@@ -31,19 +39,22 @@ const els = {
   nextBtn: el("next-btn"),
   overlay: el("overlay"),
   dots: el("progress-dots"),
+  dotsLabel: el("dots-label"),
   streakMeter: el("streak-meter"),
   heardChips: el("heard-chips"),
   tipLine: el("tip-line"),
+  ladder: el("streak-ladder"),
   pairLesson: el("pair-lesson"),
+  soundBtn: el("sound-btn"),
 };
 
 const TIPS = [
   "Tip: say both spellings out loud — they sound identical. Trust the clue, not your ears.",
   "Tip: read the sentence with each spelling in the blank. Only one meaning fits.",
   "Tip: a streak of 3 pays double. Slow down for one round to protect it.",
-  "Tip: the wrong card still teaches you — its meaning is in the feedback.",
+  "Tip: hard rounds hide the clue — the sentence alone decides.",
   "Tip: type the spelling instead of clicking when you are sure; it is faster.",
-  "Tip: fast answers pay up to 50 bonus points. Decide, then commit.",
+  "Tip: the FINAL SOUND pays double. Save your sharpest spelling for it.",
 ];
 
 const params = new URLSearchParams(location.search);
@@ -51,45 +62,137 @@ const shot = params.get("shot");
 const seed = Number(params.get("seed") ?? 7) || 7;
 
 const state = {
+  phase: "main", // main | revenge | endless
   deck: [],
   index: 0,
   results: [],
+  revengeRounds: [],
+  revengeResults: [],
+  endlessRng: null,
+  endlessUsed: new Set(),
+  endlessStreak: 0,
+  endlessBest: 0,
+  endlessRound: null,
+  endlessOver: false,
   score: 0,
   streak: 0,
   secondsLeft: ROUND_SECONDS,
+  roundSeconds: ROUND_SECONDS,
   timerId: null,
   answered: false,
   playing: false,
+  soundOn: true,
+  audioCtx: null,
 };
 
 function currentRound() {
+  if (state.phase === "endless") return state.endlessRound;
+  if (state.phase === "revenge") return state.revengeRounds[state.index];
   return state.deck[state.index];
 }
 
-function renderProgress() {
-  els.dots.innerHTML = "";
-  for (let i = 0; i < ROUNDS_PER_GAME; i++) {
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    const result = state.results[i];
-    if (result) dot.classList.add(result.verdict.correct ? "dot-good" : "dot-bad");
-    else if (state.playing && i === state.index) dot.classList.add("dot-now");
-    dot.textContent = result ? (result.verdict.correct ? "✓" : "✗") : String(i + 1);
-    els.dots.append(dot);
+function totalRounds() {
+  if (state.phase === "revenge") return state.revengeRounds.length;
+  return ROUNDS_PER_GAME;
+}
+
+// Tiny WebAudio beeps, made in code — no audio files, no network.
+function beep(freq, at, dur, type = "sine") {
+  if (!state.soundOn || !state.audioCtx) return;
+  const t = state.audioCtx.currentTime + at;
+  const osc = state.audioCtx.createOscillator();
+  const gain = state.audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.12, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(gain).connect(state.audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + dur);
+}
+
+function playVerdictSound(verdict, round) {
+  if (!state.audioCtx) return;
+  if (verdict.correct) {
+    beep(660, 0, 0.12);
+    beep(880, 0.1, 0.16);
+    if (round?.boss) beep(1320, 0.22, 0.2);
+  } else {
+    beep(170, 0, 0.22, "sawtooth");
   }
+}
+
+function ensureAudio() {
+  if (!state.audioCtx) {
+    try {
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch {
+      state.audioCtx = null;
+    }
+  }
+  if (state.audioCtx?.state === "suspended") state.audioCtx.resume();
+}
+
+els.soundBtn.addEventListener("click", () => {
+  state.soundOn = !state.soundOn;
+  els.soundBtn.textContent = state.soundOn ? "SOUND ON" : "SOUND OFF";
+  if (state.soundOn) ensureAudio();
+});
+
+function badgeText(round) {
+  if (state.phase === "revenge") return "REVENGE — THE PAIR STRIKES BACK · +75";
+  if (state.phase === "endless") return `ENDLESS — STREAK ×${state.endlessStreak} · ONE MISS ENDS IT`;
+  if (round.boss) return "FINAL SOUND — DOUBLE POINTS · 15 SECONDS";
+  if (round.mode === "sentence") return `ROUND ${state.index + 1} · HARD — SENTENCE ONLY, NO CLUE`;
+  if (round.tier === 1) return `ROUND ${state.index + 1} · WARM-UP`;
+  return `ROUND ${state.index + 1} · SOUND TRAPS`;
+}
+
+function renderProgress() {
+  const list =
+    state.phase === "revenge" ? state.revengeResults : state.results;
+  const total = state.phase === "endless" ? 0 : totalRounds();
+  els.dotsLabel.textContent =
+    state.phase === "revenge"
+      ? "YOUR REVENGE ROUNDS"
+      : state.phase === "endless"
+        ? "ENDLESS STREAK"
+        : "YOUR 12 SOUNDS";
+  els.dots.innerHTML = "";
+  if (state.phase === "endless") {
+    const dot = document.createElement("span");
+    dot.className = "dot dot-now dot-wide";
+    dot.textContent = `×${state.endlessStreak}`;
+    els.dots.append(dot);
+  } else {
+    for (let i = 0; i < total; i++) {
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      const result = list[i];
+      if (result) dot.classList.add(result.verdict.correct ? "dot-good" : "dot-bad");
+      else if (state.playing && i === state.index) dot.classList.add("dot-now");
+      dot.textContent = result ? (result.verdict.correct ? "✓" : "✗") : String(i + 1);
+      els.dots.append(dot);
+    }
+  }
+  const title = streakTitle(state.streak);
   const nextMultiplier = state.streak >= 5 ? 3 : state.streak >= 2 ? 2 : 1;
   els.streakMeter.textContent =
-    state.streak === 0
-      ? "Streak ×0 — 3 in a row pays double"
-      : `Streak ×${state.streak} — next correct pays ${nextMultiplier}×`;
+    state.phase === "endless"
+      ? `Endless streak ×${state.endlessStreak} — best ×${state.endlessBest}`
+      : state.streak === 0
+        ? "Streak ×0 — 3 in a row pays double"
+        : `Streak ×${state.streak}${title ? ` · ${title}` : ""} — next correct pays ${nextMultiplier}×`;
   els.heardChips.innerHTML = "";
-  if (state.results.length === 0) {
+  const chips = state.phase === "revenge" ? [...state.results, ...state.revengeResults] : list;
+  const shown = state.phase === "endless" ? chips.slice(-8) : chips;
+  if (shown.length === 0) {
     const chip = document.createElement("span");
     chip.className = "chip chip-empty";
     chip.textContent = "none yet — your first sound is playing";
     els.heardChips.append(chip);
   } else {
-    for (const r of state.results) {
+    for (const r of shown) {
       const chip = document.createElement("span");
       chip.className = `chip ${r.verdict.correct ? "chip-good" : "chip-bad"}`;
       chip.textContent = `${r.round.sound} → ${r.round.target.w}`;
@@ -100,20 +203,28 @@ function renderProgress() {
 
 function renderHud() {
   els.score.textContent = String(state.score);
-  els.streak.textContent = `×${state.streak}`;
-  els.round.textContent = state.playing
-    ? `${state.index + 1}/${ROUNDS_PER_GAME}`
-    : `–/${ROUNDS_PER_GAME}`;
+  els.streak.textContent = `×${state.phase === "endless" ? state.endlessStreak : state.streak}`;
+  els.round.textContent = !state.playing
+    ? `–/${ROUNDS_PER_GAME}`
+    : state.phase === "endless"
+      ? `∞ ${state.endlessStreak + 1}`
+      : `${state.index + 1}/${totalRounds()}`;
   els.time.textContent = `${Math.ceil(state.secondsLeft)}s`;
-  const share = Math.max(0, state.secondsLeft / ROUND_SECONDS);
+  const share = Math.max(0, state.secondsLeft / state.roundSeconds);
   els.timerFill.style.width = `${share * 100}%`;
   els.timerFill.classList.toggle("low", state.secondsLeft <= 5 && state.playing && !state.answered);
 }
 
 function renderRound() {
   const round = currentRound();
+  els.badge.textContent = badgeText(round);
+  els.badge.classList.toggle("badge-boss", !!round.boss);
+  els.badge.classList.toggle("badge-hard", round.mode === "sentence" && !round.boss);
   els.soundWord.textContent = round.sound;
-  els.clueText.textContent = round.target.clue;
+  els.clueText.textContent =
+    round.mode === "sentence"
+      ? "hidden — trust the sentence"
+      : round.target.clue;
   els.sentenceLine.innerHTML = "";
   const parts = round.target.sentence.split("___");
   els.sentenceLine.append(`“${parts[0]}`);
@@ -144,11 +255,16 @@ function renderRound() {
   els.nextBtn.hidden = true;
   els.typeInput.value = "";
   els.typeInput.disabled = false;
-  els.tipLine.textContent = TIPS[state.index % TIPS.length];
+  els.tipLine.textContent = TIPS[(state.phase === "endless" ? state.endlessStreak : state.index) % TIPS.length];
+  els.ladder.hidden = false;
+  for (const step of els.ladder.querySelectorAll(".ladder-step")) {
+    step.classList.toggle("lit", state.streak >= Number(step.dataset.at));
+  }
   els.pairLesson.hidden = true;
   els.pairLesson.innerHTML = "";
   state.answered = false;
-  state.secondsLeft = ROUND_SECONDS;
+  state.roundSeconds = state.phase === "endless" ? endlessSeconds(state.endlessStreak) : round.seconds;
+  state.secondsLeft = state.roundSeconds;
   renderHud();
   renderProgress();
   startClock();
@@ -156,7 +272,7 @@ function renderRound() {
 
 function startClock() {
   stopClock();
-  if (shot) return; // staged scenes hold still for the camera
+  if (shot) return;
   state.timerId = setInterval(() => {
     state.secondsLeft -= 0.2;
     if (state.secondsLeft <= 0) {
@@ -176,7 +292,7 @@ function stopClock() {
   }
 }
 
-function showFeedback(verdict, pointsInfo) {
+function showFeedback(verdict, pointsInfo, round) {
   const box = document.createElement("div");
   box.className = `feedback-box ${verdict.correct ? "good" : "bad"}`;
   const head = document.createElement("p");
@@ -189,9 +305,13 @@ function showFeedback(verdict, pointsInfo) {
   if (verdict.correct && pointsInfo) {
     const pts = document.createElement("p");
     pts.className = "feedback-points";
-    pts.textContent = pointsInfo.multiplier > 1
-      ? `+${pointsInfo.points} points (streak ×${pointsInfo.streak} pays ${pointsInfo.multiplier}×)`
-      : `+${pointsInfo.points} points`;
+    const title = streakTitle(pointsInfo.streak);
+    const extras = [];
+    if (round?.revenge) extras.push("revenge cleared");
+    if (round?.boss) extras.push("FINAL SOUND double");
+    if (pointsInfo.multiplier > 1) extras.push(`streak ×${pointsInfo.streak} pays ${pointsInfo.multiplier}×`);
+    if (title) extras.push(title);
+    pts.textContent = `+${pointsInfo.points} points${extras.length ? ` (${extras.join(" · ")})` : ""}`;
     box.append(pts);
   }
   els.feedback.innerHTML = "";
@@ -220,42 +340,79 @@ function answer(pick) {
   const round = currentRound();
   const verdict = pick === null ? judgeTimeout(round) : judgePick(round, pick);
   if (verdict.kind === "unknown") {
-    showFeedback(verdict, null);
+    showFeedback(verdict, null, round);
     return;
   }
   state.answered = true;
   stopClock();
-  const pointsInfo = scoreRound(verdict, state.secondsLeft, state.streak);
-  state.streak = pointsInfo.streak;
-  state.score += pointsInfo.points;
-  state.results.push({
+  playVerdictSound(verdict, round);
+  const pointsInfo = scoreRound(verdict, state.secondsLeft, state.streak, round);
+  const entry = {
     round,
     pick,
     verdict,
     points: pointsInfo.points,
-    streakAfter: state.streak,
-  });
+    streakAfter: pointsInfo.streak,
+  };
+  if (state.phase === "endless") {
+    state.results.push(entry);
+    if (verdict.correct) {
+      state.endlessStreak += 1;
+      state.endlessBest = Math.max(state.endlessBest, state.endlessStreak);
+      state.score += pointsInfo.points;
+    } else {
+      state.endlessOver = true;
+    }
+    state.streak = pointsInfo.streak;
+  } else if (state.phase === "revenge") {
+    state.revengeResults.push(entry);
+    state.streak = pointsInfo.streak;
+    state.score += pointsInfo.points;
+  } else {
+    state.results.push(entry);
+    state.streak = pointsInfo.streak;
+    state.score += pointsInfo.points;
+  }
   markOptions(pick);
-  showFeedback(verdict, pointsInfo);
+  showFeedback(verdict, pointsInfo, round);
   renderProgress();
   els.pairLesson.innerHTML =
     `<p class="mini-kicker">THE ${round.sound} FAMILY — SAME SOUND, DIFFERENT WORDS</p>` +
     round.set.words
-      .map((entry) => `<p class="lesson-line"><strong>${entry.w}</strong> = ${entry.clue}</p>`)
+      .map((entry2) => `<p class="lesson-line"><strong>${entry2.w}</strong> = ${entry2.clue}</p>`)
       .join("");
   els.pairLesson.hidden = false;
+  els.ladder.hidden = true;
   els.typeInput.disabled = true;
   els.nextBtn.hidden = false;
   els.nextBtn.textContent =
-    state.index + 1 >= ROUNDS_PER_GAME ? "See your results →" : "Next sound →";
+    state.phase === "endless"
+      ? state.endlessOver
+        ? "See your streak →"
+        : "Next sound →"
+      : state.index + 1 >= totalRounds()
+        ? "See your results →"
+        : "Next sound →";
   renderHud();
   els.nextBtn.focus();
 }
 
 function nextRound() {
+  if (state.phase === "endless") {
+    if (state.endlessOver) {
+      showResults();
+      return;
+    }
+    state.endlessRound = makeEndlessRound(SETS, state.endlessRng, state.endlessUsed, state.endlessStreak);
+    state.endlessRound.endless = true;
+    state.endlessUsed.add(state.endlessRound.sound);
+    renderRound();
+    els.typeInput.focus();
+    return;
+  }
   state.index += 1;
-  if (state.index >= ROUNDS_PER_GAME) {
-    endGame();
+  if (state.index >= totalRounds()) {
+    showResults();
     return;
   }
   renderRound();
@@ -263,9 +420,16 @@ function nextRound() {
 }
 
 function startGame(gameSeed) {
+  ensureAudio();
+  state.phase = "main";
   state.deck = makeDeck(SETS, gameSeed);
   state.index = 0;
   state.results = [];
+  state.revengeRounds = [];
+  state.revengeResults = [];
+  state.endlessBest = 0;
+  state.endlessStreak = 0;
+  state.endlessOver = false;
   state.score = 0;
   state.streak = 0;
   state.playing = true;
@@ -273,14 +437,55 @@ function startGame(gameSeed) {
   renderRound();
 }
 
-function endGame() {
+function startRevenge() {
+  state.phase = "revenge";
+  state.revengeRounds = makeRevengeRounds(state.results, Math.floor(Math.random() * 1e9) + 1);
+  state.revengeResults = [];
+  state.index = 0;
+  state.playing = true;
+  els.overlay.hidden = true;
+  renderRound();
+  els.typeInput.focus();
+}
+
+function startEndless() {
+  state.phase = "endless";
+  state.endlessRng = makeRng(Math.floor(Math.random() * 1e9) + 1);
+  state.endlessUsed = new Set();
+  state.endlessStreak = 0;
+  state.endlessOver = false;
+  state.streak = 0;
+  state.playing = true;
+  state.endlessRound = makeEndlessRound(SETS, state.endlessRng, state.endlessUsed, 0);
+  state.endlessRound.endless = true;
+  state.endlessUsed.add(state.endlessRound.sound);
+  els.overlay.hidden = true;
+  renderRound();
+  els.typeInput.focus();
+}
+
+function showResults() {
   state.playing = false;
   stopClock();
-  const summary = summarize(state.results);
+  const mainResults = state.results.filter((r) => !r.round.revenge && !r.round.endless);
+  const summary = summarize(mainResults);
+  const displayScore = state.score;
   renderHud();
 
-  const card = document.createElement("div");
-  card.className = "overlay-card";
+  const revengeTotal = state.revengeRounds.length;
+  const revengeCleared = state.revengeResults.filter((r) => r.verdict.correct).length;
+  const revengeDone = revengeTotal > 0 && state.revengeResults.length >= revengeTotal;
+  const missedCount = summary.missed.length;
+  const revengeOffer = !revengeDone && missedCount > 0 ? Math.min(3, missedCount) : 0;
+  const share = shareText(
+    { ...summary, score: displayScore },
+    mainResults.slice(0, ROUNDS_PER_GAME),
+    {
+      revengeTotal: revengeDone ? revengeTotal : 0,
+      revengeCleared,
+      endlessBest: state.endlessBest,
+    },
+  );
   const recapItems = summary.missed.length
     ? summary.missed
         .map(
@@ -289,19 +494,49 @@ function endGame() {
         )
         .join("")
     : "<li>No misses — every spelling landed.</li>";
+
+  const card = document.createElement("div");
+  card.className = "overlay-card";
   card.innerHTML = `
     <h2>${summary.grade}</h2>
     <p class="overlay-sub">${summary.note}</p>
-    <p class="final-score">${summary.score} points</p>
-    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}</p>
+    <p class="final-score">${displayScore} points</p>
+    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest}` : ""}</p>
     <div class="recap"><h3>THE PAIRS THAT FOOLED YOU</h3><ul>${recapItems}</ul></div>
-    <button class="big-btn" id="again-btn" type="button">Play again — new set of sounds</button>`;
+    <div class="share-box">
+      <label for="share-text">YOUR RESULT — COPY AND CHALLENGE A FRIEND</label>
+      <textarea id="share-text" rows="5" readonly>${share}</textarea>
+      <button class="small-btn" id="copy-btn" type="button">Copy result</button>
+    </div>
+    <div class="end-buttons">
+      ${revengeOffer ? `<button class="big-btn" id="revenge-btn" type="button">Revenge — ${revengeOffer} pair${revengeOffer > 1 ? "s" : ""} strike${revengeOffer > 1 ? "" : "s"} back</button>` : ""}
+      <button class="big-btn alt-btn" id="endless-btn" type="button">Endless streak — one miss ends it</button>
+      <button class="big-btn alt-btn" id="again-btn" type="button">Play again — new set of sounds</button>
+    </div>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
   els.overlay.hidden = false;
   el("again-btn").addEventListener("click", () =>
     startGame(Math.floor(Math.random() * 1e9) + 1),
   );
+  el("endless-btn").addEventListener("click", startEndless);
+  if (revengeOffer) el("revenge-btn").addEventListener("click", startRevenge);
+  el("copy-btn").addEventListener("click", async () => {
+    const box = el("share-text");
+    box.select();
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(box.value);
+      copied = true;
+    } catch {
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+    }
+    el("copy-btn").textContent = copied ? "Copied!" : "Select the text and copy";
+  });
 }
 
 function showStart() {
@@ -312,10 +547,11 @@ function showStart() {
     <p class="overlay-sub">Right sound. Wrong word. — a spelling game for people who trust their ears too much.</p>
     <div class="example-row">
       <div class="example-sound">SOUNDS LIKE<br><strong>NITE</strong><br>Clue: a soldier in armor</div>
-      <div class="example-pick good"><b>knight</b> ✓ right spelling</div>
-      <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word</div>
+      <div class="example-pick good"><b>knight</b> ✓ right spelling<br><span>the soldier in armor</span></div>
+      <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
-    <p class="overlay-rules"><strong>How to play:</strong> each round gives you a sound, a meaning clue and a sentence with a blank. Pick the spelling card that matches the meaning (click, keys 1–3, or type it and press Enter) before the 20-second clock runs out. Every card sounds correct — only one spelling is. Correct picks pay 100+ points; streaks of 3+ pay double, 6+ triple. 12 rounds, then your grade and a recap of every pair that fooled you.</p>
+    <p class="stats-strip">${SETS.length} homophone sets · 12 rounds that ramp up · revenge rounds · endless streak</p>
+    <p class="overlay-rules"><strong>How to play:</strong> each round gives you a sound and a sentence with a blank. Pick the spelling card that matches the meaning (click, keys 1–3, or type it and press Enter) before the clock runs out. Every card sounds correct — only one spelling is. Rounds 9–11 hide the clue; the FINAL SOUND pays double on 15 seconds. Correct picks pay 100+ points; streaks of 3+ pay double, 6+ triple. After 12 rounds: your grade, a copyable result, revenge rounds against the pairs that fooled you, and an endless streak mode.</p>
     <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
@@ -333,8 +569,6 @@ document.addEventListener("keydown", (event) => {
   if (!state.playing || state.answered) return;
   const n = Number(event.key);
   if (n < 1 || n > 3) return;
-  // Keys 1-3 pick a card, even while the type box has focus — but
-  // only while it is empty, so a typed answer is never hijacked.
   if (document.activeElement === els.typeInput && els.typeInput.value.trim() !== "") return;
   const round = currentRound();
   if (round.options[n - 1]) {
@@ -353,8 +587,9 @@ function stageShot() {
   }
   if (shot === "play") {
     startGame(seed);
-    // Play four rounds correctly, then freeze on round 5 mid-streak.
-    for (let i = 0; i < 4; i++) {
+    // Eight clean rounds, then freeze on round 9: a HARD
+    // sentence-only round with an UNSTOPPABLE streak running.
+    for (let i = 0; i < 8; i++) {
       state.secondsLeft = 14;
       answer(currentRound().target.w);
       state.index += 1;
@@ -384,7 +619,22 @@ function stageShot() {
         renderRound();
       }
     }
-    endGame();
+    // Clear two of the three revenge pairs, then show results.
+    state.phase = "revenge";
+    state.revengeRounds = makeRevengeRounds(state.results, 99);
+    state.revengeResults = [];
+    state.index = 0;
+    state.playing = true;
+    renderRound();
+    state.revengeRounds.forEach((round, i) => {
+      state.secondsLeft = 12;
+      answer(i < 2 ? round.target.w : round.options.find((w) => w !== round.target.w));
+      if (i + 1 < state.revengeRounds.length) {
+        state.index += 1;
+        renderRound();
+      }
+    });
+    showResults();
     return;
   }
   showStart();

@@ -4,9 +4,10 @@
 
 export const ROUNDS_PER_GAME = 12;
 export const ROUND_SECONDS = 20;
+export const BOSS_SECONDS = 15;
+export const REVENGE_MAX = 3;
+export const REVENGE_POINTS = 75;
 
-// A small seeded generator so a deck is the same for a given seed
-// (the screenshot scenes and the tests rely on that).
 export function makeRng(seed) {
   let state = (seed >>> 0) || 1;
   return function next() {
@@ -26,26 +27,120 @@ function shuffled(items, rng) {
   return copy;
 }
 
+// Typed answers forgive case and apostrophes, so "theyre", "THEY'RE"
+// and "they're" all count as the same spelling card.
+export function normalizePick(text) {
+  return String(text ?? "").trim().toLowerCase().replace(/['’]/g, "");
+}
+
 // One round: a set, the word the clue asks for, and the spelling
-// cards in play order (the set's words, shuffled).
-export function makeRound(set, rng) {
+// cards in play order (the set's words, shuffled). Later rounds hide
+// the clue ("sentence" mode) so only the sentence can save you.
+export function makeRound(set, rng, opts = {}) {
   const targetIndex = Math.floor(rng() * set.words.length);
   const target = set.words[targetIndex];
   const options = shuffled(set.words.map((entry) => entry.w), rng);
-  return { sound: set.sound, set, target, options };
+  return {
+    sound: set.sound,
+    set,
+    target,
+    options,
+    tier: set.tier ?? 2,
+    mode: opts.mode ?? "clue",
+    boss: opts.boss ?? false,
+    revenge: opts.revenge ?? false,
+    seconds: opts.boss ? BOSS_SECONDS : ROUND_SECONDS,
+  };
 }
 
+// A 12-round game that ramps: rounds 1-4 draw easy sets, 5-8 medium,
+// 9-11 tricky with the clue hidden, and round 12 is the FINAL SOUND
+// — a tricky set (three spellings when one is left) at double points
+// on a 15-second clock.
 export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME) {
   const rng = makeRng(seed);
-  const picked = shuffled(sets, rng).slice(0, rounds);
-  return picked.map((set) => makeRound(set, rng));
+  const pools = {
+    1: shuffled(sets.filter((s) => s.tier === 1), rng),
+    2: shuffled(sets.filter((s) => s.tier === 2), rng),
+    3: shuffled(sets.filter((s) => s.tier === 3), rng),
+  };
+  const fallback = shuffled(sets, rng);
+  const used = new Set();
+  function draw(tier, preferTriple = false) {
+    const pool = pools[tier] ?? [];
+    let pick = preferTriple
+      ? pool.find((s) => !used.has(s.sound) && s.words.length === 3)
+      : undefined;
+    pick = pick ?? pool.find((s) => !used.has(s.sound));
+    pick = pick ?? fallback.find((s) => !used.has(s.sound));
+    if (!pick) throw new Error("not enough homophone sets for a deck");
+    used.add(pick.sound);
+    return pick;
+  }
+  const deck = [];
+  for (let i = 0; i < rounds; i++) {
+    const n = i + 1;
+    if (n === rounds) {
+      deck.push(makeRound(draw(3, true), rng, { mode: "sentence", boss: true }));
+    } else if (n >= 9) {
+      deck.push(makeRound(draw(3), rng, { mode: "sentence" }));
+    } else if (n >= 5) {
+      deck.push(makeRound(draw(2), rng));
+    } else {
+      deck.push(makeRound(draw(1), rng));
+    }
+  }
+  return deck;
 }
 
-// Judging a pick. Every card sounds right, so a miss is never "wrong
-// sound" — it is the right sound with the wrong spelling, and the
-// verdict names both meanings so the player learns the pair.
+// After the main game, the pairs that fooled you strike back: up to
+// three missed sets return, each asking for a different word of the
+// set than the one you missed, so you must spell the other meaning.
+export function makeRevengeRounds(results, seed) {
+  const rng = makeRng(seed);
+  const missedSets = [];
+  const seen = new Set();
+  for (const r of results) {
+    if (r.verdict.correct || seen.has(r.round.sound)) continue;
+    seen.add(r.round.sound);
+    missedSets.push(r.round);
+  }
+  return missedSets.slice(0, REVENGE_MAX).map((round) => {
+    const others = round.set.words.filter((entry) => entry.w !== round.target.w);
+    const target = others[Math.floor(rng() * others.length)];
+    return {
+      sound: round.sound,
+      set: round.set,
+      target,
+      options: shuffled(round.set.words.map((entry) => entry.w), rng),
+      tier: round.tier,
+      mode: "clue",
+      boss: false,
+      revenge: true,
+      seconds: ROUND_SECONDS,
+    };
+  });
+}
+
+// Endless streak mode: one fresh set at a time, no repeats until the
+// whole library has been heard, harder sets as the streak grows.
+export function makeEndlessRound(sets, rng, usedSounds, streak) {
+  const fresh = sets.filter((s) => !usedSounds.has(s.sound));
+  const pool = fresh.length ? fresh : sets;
+  const tierWanted = streak >= 8 ? 3 : streak >= 4 ? 2 : 1;
+  const tierPool = pool.filter((s) => s.tier === tierWanted);
+  const pickFrom = tierPool.length ? tierPool : pool;
+  const set = pickFrom[Math.floor(rng() * pickFrom.length)];
+  return makeRound(set, rng, { mode: streak >= 6 ? "sentence" : "clue" });
+}
+
+export function endlessSeconds(streak) {
+  return Math.max(10, 15 - Math.floor(streak / 3));
+}
+
 export function judgePick(round, pick) {
-  const picked = round.set.words.find((entry) => entry.w === pick);
+  const wanted = normalizePick(pick);
+  const picked = round.set.words.find((entry) => normalizePick(entry.w) === wanted);
   if (!picked) {
     return {
       kind: "unknown",
@@ -81,12 +176,23 @@ export function judgeTimeout(round) {
 
 // Scoring: a correct pick pays 100 plus up to 50 for speed, and a
 // streak multiplies the round (streak 3+ pays double, 6+ triple).
-export function scoreRound(verdict, secondsLeft, streakBefore) {
+// The FINAL SOUND boss round pays double again. Revenge rounds pay a
+// flat 75 — the prize is clearing the pair, not the clock.
+export function scoreRound(verdict, secondsLeft, streakBefore, round = {}) {
   if (!verdict.correct) return { points: 0, streak: 0, multiplier: 1 };
   const streak = streakBefore + 1;
+  if (round.revenge) return { points: REVENGE_POINTS, streak, multiplier: 1 };
   const multiplier = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
   const speed = Math.max(0, Math.min(50, Math.round(secondsLeft * 2.5)));
-  return { points: (100 + speed) * multiplier, streak, multiplier };
+  const bossFactor = round.boss ? 2 : 1;
+  return { points: (100 + speed) * multiplier * bossFactor, streak, multiplier, bossFactor };
+}
+
+export function streakTitle(streak) {
+  if (streak >= 9) return "LEGENDARY EAR";
+  if (streak >= 6) return "UNSTOPPABLE";
+  if (streak >= 3) return "ON FIRE";
+  return "";
 }
 
 export function gradeFor(correctCount, rounds = ROUNDS_PER_GAME) {
@@ -98,8 +204,6 @@ export function gradeFor(correctCount, rounds = ROUNDS_PER_GAME) {
   return { grade: "STATIC", note: "All noise, no signal — yet. The recap below is your training set." };
 }
 
-// A whole game as data, so the end screen (and the tests) can read
-// the recap of missed pairs: target word vs the word picked instead.
 export function summarize(results) {
   const correct = results.filter((r) => r.verdict.correct).length;
   const missed = results
@@ -116,4 +220,23 @@ export function summarize(results) {
   );
   const score = results.reduce((sum, r) => sum + r.points, 0);
   return { correct, missed, bestStreak, score, ...gradeFor(correct, results.length) };
+}
+
+// A result line players can paste anywhere: grade, score, and a
+// green/red square per round so friends can read the run at a glance.
+export function shareText(summary, results, extra = {}) {
+  const squares = results.map((r) => (r.verdict.correct ? "🟩" : "🟥")).join("");
+  const lines = [
+    `SOUNDALIKE — ${summary.grade}`,
+    `${summary.correct}/${results.length} spellings · ${summary.score} points · best streak ×${summary.bestStreak}`,
+    squares,
+  ];
+  if (extra.revengeTotal) {
+    lines.push(`Revenge: ${extra.revengeCleared}/${extra.revengeTotal} pairs cleared`);
+  }
+  if (extra.endlessBest) {
+    lines.push(`Endless streak: ${extra.endlessBest} in a row`);
+  }
+  lines.push("Right sound. Wrong word. Can your ears beat the spelling?");
+  return lines.join("\n");
 }

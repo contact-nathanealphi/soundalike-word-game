@@ -11,7 +11,8 @@ English is full of words that sound identical but are spelled differently and me
 1. Each round shows a sound ("SOUNDS LIKE: NITE"), a meaning clue ("a soldier in armor with a sword") and a sentence with a blank.
 2. Pick the spelling that matches the meaning — click a card, press keys 1–3, or type the word and press Enter. You have 20 seconds.
 3. A correct spelling pays 100 points plus a speed bonus; a wrong pick tells you what that spelling actually means ("Right sound, wrong word!"). Streaks of 3+ pay double, 6+ triple.
-4. After 12 rounds you get a grade (from STATIC to PERFECT EAR) and a recap of every pair that fooled you — your training set for the next run.
+4. The 12 rounds ramp up: warm-up pairs, then sound traps, then hard rounds with the clue hidden, and a FINAL SOUND boss round that pays double in 15 seconds.
+5. After 12 rounds you get a grade (from STATIC to PERFECT EAR), a recap of every pair that fooled you, and a copyable result to challenge a friend. The pairs that fooled you strike back in revenge rounds (each asks for the other meaning), and an endless streak mode runs until your first miss.
 
 ## Run it
 
@@ -21,7 +22,7 @@ Serve `game/` with any static file server and open `index.html`. No build step, 
 
 - `game/index.html` — the page: sound card, spelling cards, score board, rules.
 - `game/style.css` — the listening-booth look; big type, feedback in words as well as color.
-- `game/src/words.js` — 46 homophone sets with clues and sentences.
+- `game/src/words.js` — 93 homophone sets (203 words) in three difficulty tiers, each with clues and sentences.
 - `game/src/engine.js` — deck building, judging and scoring with no screen attached.
 - `game/src/ui.js` — drawing rounds, input, the clock, start and end screens.
 - `tools/test-engine.mjs` — plays whole games through the engine in Node.

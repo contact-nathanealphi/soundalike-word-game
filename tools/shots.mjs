@@ -88,7 +88,8 @@ for (const [scene, file] of SCENES) {
   console.log(`shot ${file} ok`);
 }
 
-// Smoke test: play a real game start to finish.
+// Smoke test: play a real game start to finish, then the revenge
+// rounds and endless mode the results screen offers.
 await page.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
 await page.click('#start-btn');
 let roundsPlayed = 0;
@@ -96,11 +97,18 @@ let sawCorrect = false;
 let sawWrongWord = false;
 let sawTyped = false;
 let sawKeyboard = false;
+let sawHardBadge = false;
+let sawBossBadge = false;
+let sawHiddenClue = false;
 for (let i = 0; i < 12; i++) {
   const options = await page.$$eval('.option', (els) => els.map((e) => e.dataset.word));
   if (options.length < 2) throw new Error(`round ${i + 1}: expected spelling cards, got ${options.length}`);
+  const badge = await page.$eval('#round-badge', (e) => e.textContent);
+  if (badge.includes('HARD')) sawHardBadge = true;
+  if (badge.includes('FINAL SOUND')) sawBossBadge = true;
+  const clue = await page.$eval('#clue-text', (e) => e.textContent);
+  if (clue.includes('hidden')) sawHiddenClue = true;
   if (i === 1) {
-    // Type an answer instead of clicking.
     await page.fill('#type-input', options[0]);
     await page.press('#type-input', 'Enter');
     sawTyped = true;
@@ -120,13 +128,63 @@ for (let i = 0; i < 12; i++) {
 await page.waitForSelector('.final-score', { timeout: 3000 });
 const finalText = await page.$eval('.overlay-card', (e) => e.textContent);
 const finalScore = await page.$eval('.final-score', (e) => e.textContent);
+const shareValue = await page.$eval('#share-text', (e) => e.value);
+const sawShare = shareValue.includes('SOUNDALIKE') && /🟩|🟥/.test(shareValue);
 console.log(`smoke: ${roundsPlayed} rounds played, final ${finalScore.trim()}`);
 console.log(`smoke: correct-feedback=${sawCorrect} wrong-word-feedback=${sawWrongWord} typed=${sawTyped} keyboard=${sawKeyboard}`);
+console.log(`smoke: hard-badge=${sawHardBadge} boss-badge=${sawBossBadge} hidden-clue=${sawHiddenClue} share-text=${sawShare}`);
 console.log(`smoke: end screen mentions grade: ${/PERFECT EAR|WORDSMITH|SOUND SLEUTH|ECHO ROOKIE|STATIC/.test(finalText)}`);
+
+// Revenge rounds, when the run left misses to avenge.
+let revengePlayed = 0;
+if (await page.$('#revenge-btn')) {
+  await page.click('#revenge-btn');
+  for (let i = 0; i < 3; i++) {
+    const badge = await page.$eval('#round-badge', (e) => e.textContent);
+    if (!badge.includes('REVENGE')) break;
+    await page.click('.option >> nth=0');
+    await page.waitForSelector('.feedback-box', { timeout: 3000 });
+    revengePlayed++;
+    await page.click('#next-btn');
+    const back = await page.$eval('#overlay', (e) => !e.hidden).catch(() => false);
+    if (back) break;
+  }
+  await page.waitForSelector('.final-score', { timeout: 3000 });
+}
+console.log(`smoke: revenge rounds played=${revengePlayed}`);
+
+// Endless streak: survive one round, then miss on purpose to end it.
+await page.click('#endless-btn');
+const endlessBadge = await page.$eval('#round-badge', (e) => e.textContent);
+if (!endlessBadge.includes('ENDLESS')) throw new Error('endless mode did not start');
+await page.click('.option >> nth=0');
+await page.waitForSelector('.feedback-box', { timeout: 3000 });
+await page.click('#next-btn');
+let endlessEnded = false;
+for (let i = 0; i < 10 && !endlessEnded; i++) {
+  const back = await page.$eval('#overlay', (e) => !e.hidden).catch(() => false);
+  if (back) {
+    endlessEnded = true;
+    break;
+  }
+  // Pick a wrong card deliberately: the correct one is marked only
+  // after answering, so try cards until the streak breaks.
+  const count = await page.$$eval('.option', (els) => els.length);
+  await page.click(`.option >> nth=${count - 1}`);
+  await page.waitForSelector('.feedback-box', { timeout: 3000 });
+  const head = await page.$eval('.feedback-head', (e) => e.textContent);
+  await page.click('#next-btn');
+  if (!head.includes('right spelling')) {
+    await page.waitForSelector('.final-score', { timeout: 3000 });
+    endlessEnded = true;
+  }
+}
+console.log(`smoke: endless ended on a miss=${endlessEnded}`);
+
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !endlessEnded) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();
