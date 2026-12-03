@@ -68,7 +68,13 @@ const executablePath =
   process.env.CHROMIUM_PATH ||
   join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell');
 
-const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+// Staged scenes load without a click, so their AudioContext
+// would sit suspended and the feedback caption would honestly
+// report no tone. A real player's Start click is the gesture
+// that unlocks audio; the autoplay flag stages that same
+// post-click state. The suspended path itself is smoke-tested
+// separately below with a fake suspended context (round-15).
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
 const externalRequests = [];
@@ -148,7 +154,7 @@ for (let i = 0; i < 12; i++) {
   }
   if (head.includes('Right sound, wrong word')) sawWrongWord = true;
   const cue = await page.$eval('.cue-line', (e) => e.textContent).catch(() => '');
-  if (cue.includes('Verdict tone') || cue.includes('Sound off') || cue.includes('unavailable')) {
+  if (cue.includes('Verdict tone') || cue.includes('Sound off') || cue.includes('unavailable') || cue.includes('Audio paused')) {
     sawCue = true;
     cueSample = cue.trim();
   }
@@ -396,10 +402,129 @@ const sawFileBoot = fileBoot.startBtn && fileBoot.booted && fileBoot.bootNoteHid
 console.log(`smoke: plays from disk file://=${sawFileBoot} (${JSON.stringify(fileBoot)})`);
 await filePage.close();
 
+// Round-15 guards: revenge after endless deals only the main
+// game's promised pairs; the phone verdict headline stays on
+// screen after answering; a Daily replay is marked practice;
+// a suspended audio context captions honestly; the type-box
+// placeholder meets the 4.5:1 text floor.
+const r15Page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+r15Page.on('pageerror', (e) => pageErrors.push(`r15:${String(e)}`));
+await r15Page.goto(`${base}/index.html?seed=7`, { waitUntil: 'load' });
+await r15Page.click('#start-btn');
+for (let i = 0; i < 12; i++) {
+  const word = await r15Page.evaluate((miss) => {
+    const r = currentRound();
+    return miss ? r.options.find((w) => w !== r.target.w) : r.target.w;
+  }, i < 2);
+  await r15Page.click(`.option[data-word="${word}"]`);
+  await r15Page.click('#next-btn');
+}
+const r15Offer = await r15Page.$eval('#revenge-btn', (e) => e.textContent);
+await r15Page.click('#endless-btn');
+const r15EndlessSound = await r15Page.evaluate(() => currentRound().sound);
+const r15EndlessWrong = await r15Page.evaluate(() => currentRound().options.find((w) => w !== currentRound().target.w));
+await r15Page.click(`.option[data-word="${r15EndlessWrong}"]`);
+await r15Page.click('#next-btn');
+await r15Page.waitForSelector('#revenge-btn', { timeout: 3000 });
+await r15Page.click('#revenge-btn');
+const r15Hud = await r15Page.$eval('#hud-round', (e) => e.textContent);
+const r15Sounds = [];
+for (let i = 0; i < 3; i++) {
+  const s = await r15Page.evaluate(() => (state.playing && state.phase === 'revenge' && currentRound() ? currentRound().sound : null));
+  if (!s) break;
+  r15Sounds.push(s);
+  const t = await r15Page.evaluate(() => currentRound().target.w);
+  await r15Page.click(`.option[data-word="${t}"]`);
+  await r15Page.click('#next-btn');
+}
+const sawRevengeAfterEndless = r15Offer.includes('2 pairs') && r15Hud.trim() === '1/2'
+  && r15Sounds.length === 2 && !r15Sounds.includes(r15EndlessSound);
+console.log(`smoke: revenge after endless deals promised 2 main pairs=${sawRevengeAfterEndless} (offer="${r15Offer.trim()}" hud=${r15Hud.trim()} sounds=${r15Sounds.join(',')} endlessMiss=${r15EndlessSound})`);
+await r15Page.close();
+
+const r15PhoneCtx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
+const r15Phone = await r15PhoneCtx.newPage();
+r15Phone.on('pageerror', (e) => pageErrors.push(`r15phone:${String(e)}`));
+await r15Phone.goto(`${base}/index.html?seed=7`, { waitUntil: 'load' });
+await r15Phone.tap('#start-btn');
+await r15Phone.waitForTimeout(200);
+const r15Target = await r15Phone.evaluate(() => currentRound().target.w);
+await r15Phone.tap(`.option[data-word="${r15Target}"]`);
+await r15Phone.waitForTimeout(200);
+const r15View = await r15Phone.evaluate(() => {
+  const head = document.querySelector('.feedback-head').getBoundingClientRect();
+  const box = document.querySelector('.feedback-box').getBoundingClientRect();
+  const sticky = document.getElementById('sticky-head').getBoundingClientRect();
+  const mark = document.querySelector('.option.correct .verdict-mark').getBoundingClientRect();
+  const ph = getComputedStyle(document.getElementById('type-input'), '::placeholder').color;
+  const bg = getComputedStyle(document.getElementById('type-input')).backgroundColor;
+  function lum(rgb) {
+    const [r, g, b] = rgb.match(/[\d.]+/g).map(Number);
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.33 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  const ratio = Math.round(((lum(ph) + 0.05) / (lum(bg) + 0.05)) * 100) / 100;
+  const next = document.getElementById('next-btn').getBoundingClientRect();
+  return {
+    headTop: Math.round(head.top), headBottom: Math.round(head.bottom),
+    boxBottom: Math.round(box.bottom), stickyBottom: Math.round(sticky.bottom),
+    markTop: Math.round(mark.top), markBottom: Math.round(mark.bottom),
+    nextTop: Math.round(next.top), nextBottom: Math.round(next.bottom),
+    vh: innerHeight, placeholderRatio: ratio,
+  };
+});
+const sawPhoneVerdict = r15View.headTop >= r15View.stickyBottom && r15View.boxBottom <= r15View.vh && r15View.nextBottom <= r15View.vh;
+const sawPlaceholder = r15View.placeholderRatio >= 4.5;
+console.log(`smoke: phone 320px verdict fully visible=${sawPhoneVerdict} placeholder>=4.5=${sawPlaceholder} (${JSON.stringify(r15View)})`);
+await r15PhoneCtx.close();
+
+const r15AudioCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const r15Audio = await r15AudioCtx.newPage();
+r15Audio.on('pageerror', (e) => pageErrors.push(`r15audio:${String(e)}`));
+await r15Audio.addInitScript(() => {
+  window.AudioContext = class {
+    constructor() { this.state = 'suspended'; this.currentTime = 0; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createOscillator() { return { type: '', frequency: { value: 0 }, connect() { return this; }, start() {}, stop() {} }; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() { return this; } }; }
+  };
+});
+await r15Audio.goto(`${base}/index.html?seed=7`, { waitUntil: 'load' });
+await r15Audio.click('#start-btn');
+const r15AudioTarget = await r15Audio.evaluate(() => currentRound().target.w);
+await r15Audio.click(`.option[data-word="${r15AudioTarget}"]`);
+await r15Audio.waitForSelector('.cue-line', { timeout: 3000 });
+const r15Cue = await r15Audio.$eval('.cue-line', (e) => e.textContent);
+const sawAudioCaption = r15Cue.includes('Audio paused by the browser') && !r15Cue.includes('Verdict tone:');
+console.log(`smoke: suspended-audio caption honest=${sawAudioCaption} (${r15Cue.trim()})`);
+await r15AudioCtx.close();
+
+// Daily replay: the daily smoke above completed today's first
+// run on this origin, so a reload must offer a practice replay
+// and mark its stamp, deck line and share text.
+await page.goto(`${base}/index.html`, { waitUntil: 'load' });
+const r15DailyBtn = await page.$eval('#daily-btn', (e) => e.textContent);
+await page.click('#daily-btn');
+const r15DailyStamp = await page.$eval('#deck-stamp', (e) => e.textContent);
+for (let i = 0; i < 12; i++) {
+  await page.click('.option >> nth=0');
+  await page.waitForSelector('.feedback-box', { timeout: 3000 });
+  await page.click('#next-btn');
+}
+await page.waitForSelector('.final-score', { timeout: 3000 });
+const r15DailyShare = await page.$eval('#share-text', (e) => e.value);
+const r15DailyLine = await page.$eval('.deck-line', (e) => e.textContent);
+const sawDailyReplay = r15DailyBtn.includes('practice replay')
+  && r15DailyStamp.includes('PRACTICE REPLAY')
+  && r15DailyShare.includes('practice replay (first run counts)')
+  && !r15DailyShare.includes('same deck for every player')
+  && r15DailyLine.includes('practice replay');
+console.log(`smoke: daily replay marked practice=${sawDailyReplay} (btn="${r15DailyBtn.trim()}" stamp="${r15DailyStamp.trim()}")`);
+
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || !sawStartCard || !sawRoundStart || !sawTabletFit || !sawFocusRing || !sawInputGuards || !sawFileBoot || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || !sawStartCard || !sawRoundStart || !sawTabletFit || !sawFocusRing || !sawInputGuards || !sawFileBoot || !sawRevengeAfterEndless || !sawPhoneVerdict || !sawPlaceholder || !sawAudioCaption || !sawDailyReplay || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();

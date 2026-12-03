@@ -92,6 +92,7 @@ function utcTodayStr() {
 const state = {
   phase: "main", // main | revenge | endless
   dailyDate: null, // set while a Daily Sound game is running
+  dailyReplay: false, // today's Daily was already attempted: this run is practice
   deck: [],
   index: 0,
   results: [],
@@ -132,6 +133,17 @@ function totalRounds() {
   return ROUNDS_PER_GAME;
 }
 
+// The 12-round game's own results. Endless rounds also land in
+// state.results (their chips and streak share the screen), so
+// anything that speaks for the main game — the summary, the
+// revenge pool, the revenge chips — reads through this filter.
+// (Round-15 audit: revenge built from the unfiltered list dealt
+// a third round for a pair missed only in endless, while its
+// button promised the main game's two.)
+function mainResults() {
+  return state.results.filter((r) => !r.round.revenge && !r.round.endless);
+}
+
 // Tiny WebAudio beeps, made in code — no audio files, no network.
 function beep(freq, at, dur, type = "sine") {
   if (!state.soundOn || !state.audioCtx) return;
@@ -155,6 +167,21 @@ function beep(freq, at, dur, type = "sine") {
 function playVerdictSound(verdict, round) {
   const cue = verdictCue(verdict, round);
   if (!state.soundOn || !state.audioCtx) return null;
+  // A suspended context (autoplay policy, an interrupted tab)
+  // schedules notes nobody hears; claiming the tone then would
+  // caption a sound that never played (round-15 audit: with a
+  // suspended context the caption still read "Verdict tone: two
+  // rising notes"). Ask it to resume for the next answer and
+  // report no tone for this one.
+  if (state.audioCtx.state !== "running") {
+    try {
+      const resumed = state.audioCtx.resume();
+      if (resumed && resumed.catch) resumed.catch(() => {});
+    } catch {
+      // resume is best-effort; the caption stays honest either way
+    }
+    return null;
+  }
   if (cue.kind === "correct" || cue.kind === "boss-correct") {
     beep(660, 0, 0.12);
     beep(880, 0.1, 0.16);
@@ -173,7 +200,10 @@ function ensureAudio() {
       state.audioCtx = null;
     }
   }
-  if (state.audioCtx?.state === "suspended") state.audioCtx.resume();
+  if (state.audioCtx?.state === "suspended") {
+    const resumed = state.audioCtx.resume();
+    if (resumed && resumed.catch) resumed.catch(() => {});
+  }
 }
 
 // Every sound toggle on screen (the HUD button and the one on
@@ -227,7 +257,9 @@ function deckStampText(round) {
       : `ENDLESS · ${heard}/${total} SOUNDS HEARD · NO REPEATS YET`;
   }
   if (state.dailyDate) {
-    return `DAILY DECK ${state.dailyDate} (UTC) · SAME 12 SOUNDS FOR ALL PLAYERS`;
+    return state.dailyReplay
+      ? `DAILY DECK ${state.dailyDate} (UTC) · PRACTICE REPLAY — FIRST RUN COUNTS`
+      : `DAILY DECK ${state.dailyDate} (UTC) · SAME 12 SOUNDS FOR ALL PLAYERS`;
   }
   const report = state.report;
   if (!report || !report.hasPrevious) {
@@ -281,7 +313,7 @@ function renderProgress() {
           ? "Streak ×0 — 3 in a row pays double"
           : `Streak ×${state.streak}${title ? ` · ${title}` : ""} — next correct pays ${nextMultiplier}×`;
   els.heardChips.innerHTML = "";
-  const chips = state.phase === "revenge" ? [...state.results, ...state.revengeResults] : list;
+  const chips = state.phase === "revenge" ? [...mainResults(), ...state.revengeResults] : list;
   const shown = state.phase === "endless" ? chips.slice(-8) : chips;
   if (shown.length === 0) {
     const chip = document.createElement("span");
@@ -450,9 +482,11 @@ function showFeedback(verdict, pointsInfo, round) {
     cueLine.className = "cue-line";
     cueLine.textContent = state.lastCue
       ? `♪ Verdict tone: ${state.lastCue.label}`
-      : state.soundOn
-        ? "♪ Verdict tones unavailable in this browser"
-        : "♪ Sound off — verdict tones muted";
+      : !state.soundOn
+        ? "♪ Sound off — verdict tones muted"
+        : state.audioCtx
+          ? "♪ Audio paused by the browser — verdict tone not played"
+          : "♪ Verdict tones unavailable in this browser";
     box.append(cueLine);
   }
   els.feedback.innerHTML = "";
@@ -507,6 +541,12 @@ function answer(pick) {
     return;
   }
   state.answered = true;
+  // The day's Daily attempt counts from its first answer: a
+  // restart after seeing answers is a practice replay, while a
+  // misclicked start with no answer yet stays a first run.
+  if (state.dailyDate && state.phase === "main" && state.results.length === 0) {
+    markDailyAttempted(state.dailyDate);
+  }
   stopClock();
   state.lastCue = playVerdictSound(verdict, round);
   // The sound bars echo the verdict tone visually: green pulse for
@@ -569,7 +609,49 @@ function answer(pick) {
         ? "See your results →"
         : "Next sound →";
   renderHud();
-  els.nextBtn.focus();
+  // Hand the keyboard to Next without letting focus scroll the
+  // page: a plain focus() yanked the phone viewport to the
+  // button and clipped the verdict headline above the fold
+  // (round-15 audit: feedback head at y=-31 on a 320px phone).
+  // Focus lands still, then the page scrolls just enough to
+  // show the whole feedback box under the sticky header, with
+  // the marked cards above it still in view where they fit.
+  els.nextBtn.focus({ preventScroll: true });
+  revealFeedback();
+}
+
+// Scrolls the minimum amount that puts the feedback box and
+// the Next button on screen below the sticky header: first
+// bring Next's bottom edge into view (keeping as much of the
+// marked cards above the box visible as the screen allows),
+// then, if that left the verdict headline under the header,
+// align the box top under it instead (round-15 audit: plain
+// focus clipped the headline at y=-31 on a 320px phone, and
+// aligning the box top unconditionally scrolled the marked
+// cards off a 390px phone that had room for them). On a
+// desktop where both already show this scrolls nothing, so
+// staged screenshot scenes keep their composition.
+function revealFeedback() {
+  const box = els.feedback.querySelector(".feedback-box");
+  if (!box) return;
+  const head = document.getElementById("sticky-head");
+  const headH =
+    head && getComputedStyle(head).position === "sticky"
+      ? head.getBoundingClientRect().height
+      : 0;
+  const vh = window.innerHeight;
+  let rect = box.getBoundingClientRect();
+  const nextRect = els.nextBtn.getBoundingClientRect();
+  const boxVisible = rect.top >= headH + 4 && rect.bottom <= vh;
+  const nextVisible = nextRect.top >= headH && nextRect.bottom <= vh;
+  if (boxVisible && nextVisible) return;
+  if (nextRect.bottom > vh) {
+    window.scrollBy(0, nextRect.bottom - vh + 8);
+    rect = box.getBoundingClientRect();
+  }
+  if (rect.top < headH + 4) {
+    window.scrollBy(0, rect.top - headH - 8);
+  }
 }
 
 function nextRound() {
@@ -623,10 +705,36 @@ function rememberDeck(deck) {
   }
 }
 
+// The UTC date of the last Daily Sound attempt, kept so a
+// replay of today's identical deck is marked practice instead
+// of passing as a comparable first run (round-15 audit: a
+// memorized replay scored 4,480 of 4,800 with no marking).
+// Without storage every run reads as a first run — the game
+// still plays; only the marking is lost.
+function dailyWasAttempted(dateStr) {
+  try {
+    return localStorage.getItem("soundalike-daily-attempted") === dateStr;
+  } catch {
+    return false;
+  }
+}
+
+function markDailyAttempted(dateStr) {
+  // Staged screenshot scenes answer a Daily deck too; they are
+  // not player attempts and must never mark the day.
+  if (shot) return;
+  try {
+    localStorage.setItem("soundalike-daily-attempted", dateStr);
+  } catch {
+    // Same storage caveat as rememberDeck.
+  }
+}
+
 function startGame(gameSeed, dailyDate = null) {
   ensureAudio();
   state.phase = "main";
   state.dailyDate = dailyDate;
+  state.dailyReplay = dailyDate ? dailyWasAttempted(dailyDate) : false;
   // Capture the previous game's sounds BEFORE this deck overwrites
   // the memory, then measure this deck against them: the stamp and
   // the results deck line report these real numbers.
@@ -666,7 +774,10 @@ function startDaily(dateStr = utcTodayStr()) {
 
 function startRevenge() {
   state.phase = "revenge";
-  state.revengeRounds = makeRevengeRounds(state.results, Math.floor(Math.random() * 1e9) + 1);
+  // Revenge answers the main game's misses only: endless
+  // misses in state.results must not deal extra revenge rounds
+  // the button never promised (round-15 audit).
+  state.revengeRounds = makeRevengeRounds(mainResults(), Math.floor(Math.random() * 1e9) + 1);
   state.revengeResults = [];
   state.revengeScore = 0;
   // Revenge starts its own streak: the main game's streak (and its
@@ -715,7 +826,9 @@ function deckLineText() {
   if (!report) return "";
   const base = `Deck: 12 sounds · <strong>${report.triples} three-way</strong> · FINAL SOUND <strong>${report.bossSound}</strong>`;
   if (state.dailyDate) {
-    return `${base} · Daily deck, same for all`;
+    return state.dailyReplay
+      ? `${base} · Daily deck — practice replay, first run counts`
+      : `${base} · Daily deck, same for all`;
   }
   if (!report.hasPrevious) return `${base} · first game — all 12 sounds new`;
   return `${base} (${report.bossRepeat ? "returning boss" : "new boss"}) · ${report.repeatCount} repeat${report.repeatCount === 1 ? "" : "s"} vs last game`;
@@ -724,8 +837,8 @@ function deckLineText() {
 function showResults() {
   state.playing = false;
   stopClock();
-  const mainResults = state.results.filter((r) => !r.round.revenge && !r.round.endless);
-  const summary = summarize(mainResults);
+  const main = mainResults();
+  const summary = summarize(main);
   // The headline score is the 12-round score alone. Revenge and
   // endless points are reported on their own lines below, never
   // folded into the number friends compare.
@@ -740,9 +853,10 @@ function showResults() {
   const revengeOffer = !revengeDone && missedCount > 0 ? Math.min(3, missedCount) : 0;
   const share = shareText(
     summary,
-    mainResults.slice(0, ROUNDS_PER_GAME),
+    main.slice(0, ROUNDS_PER_GAME),
     {
       daily: state.dailyDate,
+      dailyReplay: state.dailyReplay,
       revengeTotal: revengeDone ? revengeTotal : 0,
       revengeCleared,
       endlessBest: state.endlessBest,
@@ -825,11 +939,11 @@ function showStart() {
       <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
     <p class="stats-strip"><strong>${stats.sets}</strong> sets · <strong>${stats.words}</strong> words · <strong>${stats.triples}</strong> three-way · <strong>${stats.bossTriples}</strong> boss triples<br>12 ramping rounds · FINAL SOUND · Daily Sound · revenge · endless</p>
-    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + a speed bonus of up to 50 (the share of the clock you beat — instant pays 50 on every round), streaks pay 2×/3×. Round 9 turns tricky, rounds 10–11 hide the clue, and the clock tightens as you climb; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck per UTC day — the same 12 sounds for every player worldwide.</p>
+    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + a speed bonus of up to 50 (the share of the clock you beat — instant pays 50 on every round), streaks pay 2×/3×. Round 9 turns tricky, rounds 10–11 hide the clue, and the clock tightens as you climb; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck per UTC day — the same 12 sounds for every player worldwide. Your first Daily run each day is the one that counts; replays of the same deck are marked practice.</p>
     <p class="proof-line"><strong>Fresh deck every game:</strong> a new game steers around your last game's 12 sounds — the FRESH DECK stamp reports the repeat count. <strong>Tones:</strong> rising = right, buzz = wrong.</p>
     <div class="start-buttons">
       <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>
-      <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${utcTodayStr()} (UTC)</button>
+      <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${utcTodayStr()} (UTC)${dailyWasAttempted(utcTodayStr()) ? " · practice replay" : ""}</button>
     </div>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
@@ -908,7 +1022,10 @@ function stageShot() {
   if (shot === "end") {
     // A Daily Sound result, so the shot shows the date stamp and
     // the share line every player of that day would compare.
+    // Staged as the day's first run regardless of any stored
+    // attempt flag, so the shot is deterministic.
     startDaily("2026-12-03");
+    state.dailyReplay = false;
     for (let i = 0; i < ROUNDS_PER_GAME; i++) {
       state.secondsLeft = 12;
       const round = currentRound();

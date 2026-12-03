@@ -345,6 +345,14 @@ html, body {
   background: var(--bg);
   color: var(--ink);
 }
+/* The placeholder is the type box's only instruction ("type
+   the word"); the browser default gray measured 3.89:1 on
+   this background, under the 4.5:1 text floor (round-15
+   audit). --muted keeps it visibly a hint, not typed text. */
+#type-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 #type-go, #next-btn, .big-btn {
   font-size: 19px;
   font-weight: 900;

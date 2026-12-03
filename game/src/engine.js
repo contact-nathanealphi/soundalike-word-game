@@ -317,7 +317,16 @@ function shareText(summary, results, extra = {}) {
     squares,
   ];
   if (extra.daily) {
-    lines.push(`Daily Sound · ${extra.daily} — same deck for every player`);
+    // A Daily replay deals the identical deck, so its result is
+    // marked practice: only the day's first run is comparable
+    // with friends' first runs (round-15 audit: unlimited
+    // replays let memorized answers score 4,480 of 4,800 while
+    // the share line still claimed a fair comparison).
+    lines.push(
+      extra.dailyReplay
+        ? `Daily Sound · ${extra.daily} — practice replay (first run counts)`
+        : `Daily Sound · ${extra.daily} — same deck for every player`,
+    );
   }
   if (extra.revengeTotal) {
     lines.push(`Revenge: ${extra.revengeCleared}/${extra.revengeTotal} pairs cleared`);

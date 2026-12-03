@@ -613,5 +613,36 @@ check('cue labels name the frequencies',
     Math.abs(labelTarget / labelRounds - labelExpected / labelRounds) < 0.015);
 }
 
+// ---- round-15 audit guards -------------------------------------------
+// Daily replay marking: a replay's share line must say practice,
+// a first run's must keep the fair-comparison wording.
+{
+  const firstShare = shareText(mixed.summary, mixed.results, { daily: '2026-12-03' });
+  const replayShare = shareText(mixed.summary, mixed.results, { daily: '2026-12-03', dailyReplay: true });
+  check('daily first-run share keeps fair-comparison line',
+    firstShare.includes('Daily Sound · 2026-12-03 — same deck for every player'));
+  check('daily replay share is marked practice',
+    replayShare.includes('Daily Sound · 2026-12-03 — practice replay (first run counts)'));
+  check('daily replay share drops the fair-comparison claim',
+    !replayShare.includes('same deck for every player'));
+}
+
+// Revenge contract: built from the main game's results, revenge
+// deals exactly min(3, main misses) rounds and only sounds the
+// main game missed — the count the results button promises.
+// (ui.js filters endless entries out before calling; the smoke
+// test drives that flow end to end.)
+{
+  let turn = 0;
+  const twoMiss = playGame(makeDeck(SETS, 7), (round) =>
+    turn++ < 2 ? round.options.find((w) => w !== round.target.w) : round.target.w,
+  );
+  const dealt = makeRevengeRounds(twoMiss.results, 99);
+  const mainMissSounds = twoMiss.results.filter((r) => !r.verdict.correct).map((r) => r.round.sound);
+  check('revenge deals exactly the promised 2 rounds for 2 main misses', dealt.length === 2);
+  check('revenge sounds are main-game misses only',
+    dealt.every((r) => mainMissSounds.includes(r.sound)));
+}
+
 console.log(`engine test: ${checks - failures}/${checks} checks passed (${SETS.length} sets)`);
 if (failures > 0) process.exit(1);
