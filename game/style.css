@@ -18,6 +18,25 @@
 
 * { box-sizing: border-box; }
 
+/* Keyboard focus must be visible on the dark booth: the UA
+   default measured 1px near-black in the round-14 audit. */
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* Shown only when the game scripts cannot run (or JavaScript
+   is off): how to start the game, instead of a dead page. */
+#boot-note, .boot-note {
+  background: var(--panel);
+  border: 3px solid var(--amber);
+  border-radius: 14px;
+  padding: 10px 18px;
+  font-size: 18px;
+  line-height: 1.45;
+}
+#boot-note p, .boot-note p { margin: 4px 0; }
+
 html, body {
   margin: 0;
   min-height: 100%;
@@ -37,6 +56,11 @@ html, body {
 }
 
 /* ---- top bar ---- */
+/* The score board and timer bar travel together: on narrow or
+   short screens the pair sticks to the top, so the clock stays
+   visible while the player scrolls between the clue and the
+   answer cards (round-14 audit: both scrolled off-screen). */
+#sticky-head { display: flex; flex-direction: column; gap: 4px; }
 #topbar {
   display: flex;
   justify-content: space-between;
@@ -106,6 +130,10 @@ html, body {
   border: 2px solid var(--line);
   border-radius: 18px;
   padding: 10px 20px;
+  /* Grid items must be allowed to shrink below their longest
+     word, or a long sound label widens the whole page
+     (round-14 audit: 926px wide at 740px). */
+  min-width: 0;
 }
 #answer-side { display: flex; flex-direction: column; }
 #scoring-strip {
@@ -166,12 +194,18 @@ html, body {
 #deck-stamp.stamp-boss { background: var(--amber); color: #241a05; border-color: var(--amber-dark); }
 #sound-word {
   margin: 0;
-  font-size: 72px;
+  /* Scales down on tablet-width screens so the longest labels
+     (STATIONARY, PRINCIPAL) fit their column instead of
+     widening the page (round-14 audit: 8 labels overflowed at
+     740/768px); overflow-wrap is the last-resort guard. The
+     1280px entry screenshots keep the full 72px. */
+  font-size: clamp(36px, 6.2vw, 72px);
   line-height: 1;
   font-weight: 900;
   letter-spacing: 4px;
   color: var(--amber);
   text-shadow: 0 4px 0 var(--amber-dark);
+  overflow-wrap: anywhere;
 }
 #sound-bars { display: flex; gap: 6px; align-items: flex-end; height: 24px; margin: 2px 0 4px; }
 /* Verdict echo: when a tone plays, the bars pulse in the verdict's
@@ -294,6 +328,7 @@ html, body {
 }
 @media (prefers-reduced-motion: reduce) {
   .option.correct, .option.wrong { animation: none; }
+  #timerfill { transition: none; }
 }
 .option:disabled { cursor: default; opacity: 0.92; }
 
@@ -358,14 +393,29 @@ html, body {
   border-radius: 20px;
   max-width: 860px;
   width: 100%;
-  padding: 14px 28px 12px;
+  padding: 12px 26px 10px;
   max-height: 92vh;
   overflow: auto;
 }
 .start-buttons { display: flex; gap: 10px; }
 .start-buttons .big-btn { flex: 1; }
+/* Overlay actions stick to the card's bottom edge, so Start
+   (and the results actions) stay in view while the card itself
+   opens at its title (round-14 audit: autofocus scrolled
+   phone cards 960px to their bottoms, hiding the title and
+   worked example). */
+.start-buttons, .end-buttons {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 8px 0 2px;
+}
+/* The sound toggle rides in the card head, always in view
+   without scrolling the card (round-14 audit). */
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sound-toggle { flex-shrink: 0; margin-top: 4px; }
 .daily-stamp { color: var(--amber); font-weight: 900; }
-.overlay-card h2 { margin: 0 0 2px; font-size: 40px; font-weight: 900; letter-spacing: 1px; }
+.overlay-card h2 { margin: 0 0 2px; font-size: 36px; font-weight: 900; letter-spacing: 1px; }
 .overlay-card h2 .brand-alt { color: var(--amber); }
 .overlay-sub { font-size: 21px; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
 .example-row {
@@ -380,13 +430,13 @@ html, body {
   background: var(--panel-2);
   border: 2px solid var(--line);
   border-radius: 12px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   font-size: 19px;
 }
 .example-sound strong { color: var(--amber); font-size: 30px; }
 .example-pick {
   border-radius: 12px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   font-size: 19px;
   border: 3px solid var(--line);
   background: var(--panel-2);
@@ -396,8 +446,8 @@ html, body {
 .example-pick b { font-size: 24px; }
 .example-pick span { font-size: 18px; color: var(--muted); }
 .stats-strip {
-  margin: 4px 0 8px;
-  padding: 7px 14px;
+  margin: 4px 0 6px;
+  padding: 6px 12px;
   border: 2px solid var(--amber);
   border-radius: 12px;
   background: var(--panel-2);
@@ -409,12 +459,12 @@ html, body {
   text-align: center;
 }
 .stats-strip strong { color: #fff; font-size: 24px; }
-.overlay-rules { font-size: 20.5px; line-height: 1.45; margin: 8px 0 8px; }
+.overlay-rules { font-size: 19px; line-height: 1.42; margin: 6px 0 6px; }
 .proof-line {
-  font-size: 19px;
+  font-size: 18px;
   line-height: 1.4;
-  margin: 0 0 12px;
-  padding: 7px 12px;
+  margin: 0 0 10px;
+  padding: 6px 12px;
   border: 2px solid var(--green);
   border-radius: 12px;
   background: var(--green-bg);
@@ -500,20 +550,62 @@ html, body {
    HUD wraps, and every tap target stays at least 44px tall.
    (Round-13 audit: at 360px the desktop grid overflowed to
    626px wide — the sound word and options were clipped.) ---- */
+/* Narrow or short screens: the score board and timer stick to
+   the top in one compact row, so the clock and score stay
+   visible while the player scrolls between clue and cards
+   (round-14 audit: both scrolled off-screen at round start,
+   HUD time at y=-523 on a 360px phone). */
+@media (max-width: 720px), (max-height: 500px) and (max-width: 1100px) {
+  #sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--bg);
+    padding: 2px 0 4px;
+  }
+  #topbar { flex-direction: column; gap: 4px; flex-wrap: nowrap; }
+  #brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  #brand h1 { font-size: 22px; letter-spacing: 1px; }
+  #tagline { font-size: 13px; margin: 0; }
+  #hud { flex-wrap: nowrap; width: 100%; gap: 6px; }
+  .hud-cell { min-width: 0; flex: 1 1 0; padding: 4px 2px; }
+  .hud-label { font-size: 10px; letter-spacing: 1px; }
+  .hud-value { font-size: 17px; }
+  .hud-btn { font-size: 12px; letter-spacing: 0; min-height: 44px; }
+}
+
+/* Short landscape screens keep the clue and sentence in the
+   first viewport beside the cards (round-14 postfix audit: at
+   740x360 the clue ended 2px below the fold and the sentence
+   57px below it at round start). The decorative sound bars
+   and the "sounds like" kicker yield their height here; the
+   feedback box still carries the verdict in words. */
+@media (max-height: 500px) and (max-width: 1100px) {
+  #prompt-card, #answer-side { padding: 8px 14px; }
+  #round-badge, #deck-stamp { font-size: 12.5px; padding: 3px 9px; }
+  #sound-word { font-size: 38px; }
+  #sound-bars { display: none; }
+  .prompt-kicker { display: none; }
+  #clue-line, #sentence-line { font-size: 18px; }
+  #progress-block { margin-top: 4px; padding-top: 4px; }
+}
+
 @media (max-width: 720px) {
   #app { padding: 6px 10px; }
-  #brand h1 { font-size: 27px; letter-spacing: 1px; }
-  #tagline { font-size: 16px; }
-  #hud { flex-wrap: wrap; width: 100%; }
-  .hud-cell { min-width: 0; flex: 1 1 28%; padding: 5px 6px; }
-  .hud-value { font-size: 20px; }
   #stage { grid-template-columns: 1fr; }
-  #prompt-card, #answer-side { min-width: 0; padding: 10px 14px; }
-  #round-badge, #deck-stamp { font-size: 14.5px; max-width: 100%; }
-  #sound-word { font-size: 50px; letter-spacing: 2px; overflow-wrap: anywhere; }
-  #clue-line, #sentence-line { font-size: 20px; }
-  .dot { width: 28px; height: 28px; font-size: 14px; }
-  .option { font-size: 25px; padding: 10px 14px; min-height: 48px; }
+  #prompt-card, #answer-side { min-width: 0; padding: 8px 12px; }
+  #round-badge, #deck-stamp { font-size: 13.5px; max-width: 100%; padding: 4px 10px; }
+  #sound-word { font-size: 44px; letter-spacing: 2px; overflow-wrap: anywhere; }
+  #clue-line, #sentence-line { font-size: 19px; }
+  .mini-kicker { font-size: 11px; }
+  .dot { width: 24px; height: 24px; font-size: 12px; }
+  #streak-meter { font-size: 16px; }
+  .chip { font-size: 13px; padding: 2px 8px; }
+  /* Long spellings plus the verdict mark wrap onto a second
+     line instead of overflowing the card (round-14 audit:
+     301px of content in a 262px button at 320px). */
+  .option { font-size: 25px; padding: 10px 14px; min-height: 48px; flex-wrap: wrap; }
+  .option .verdict-mark { font-size: 17px; }
   #type-input { min-width: 0; min-height: 44px; }
   #type-go, #next-btn, .big-btn, .small-btn { min-height: 44px; }
   .feedback-head { font-size: 24px; }
@@ -521,6 +613,11 @@ html, body {
   #overlay { padding: 10px; }
   .overlay-card { padding: 12px 16px; }
   .overlay-card h2 { font-size: 29px; }
+  /* The card head wraps: title and sound toggle cannot share
+     a phone-width line (round-14 postfix audit: the toggle
+     reached x=475 inside a 294px card). */
+  .card-head { flex-wrap: wrap; }
+  .sound-toggle { margin-left: auto; }
   .overlay-sub { font-size: 17px; }
   .overlay-rules { font-size: 17px; }
   .example-row { flex-wrap: wrap; }

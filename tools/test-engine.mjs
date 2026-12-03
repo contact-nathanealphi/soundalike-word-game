@@ -3,8 +3,21 @@
 // words, streak scoring, the difficulty ramp, boss and revenge
 // rounds, endless mode, share text and the end-of-game summary.
 
-import { SETS } from '../game/src/words.js';
-import {
+// The game ships as classic scripts (words.js, engine.js,
+// ui.js share top-level names) so it also plays from file://,
+// where ES module imports are blocked (round-14 audit). This
+// test loads the same two files the page loads, in the same
+// order, through node:vm and reads the globals they define.
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const gameContext = vm.createContext({});
+for (const file of ['words.js', 'engine.js']) {
+  const source = readFileSync(new URL(`../game/src/${file}`, import.meta.url), 'utf8');
+  vm.runInContext(source, gameContext, { filename: file });
+}
+const {
+  SETS,
   ROUNDS_PER_GAME,
   BOSS_SECONDS,
   REVENGE_POINTS,
@@ -25,7 +38,10 @@ import {
   libraryStats,
   deckReport,
   verdictCue,
-} from '../game/src/engine.js';
+} = vm.runInContext(
+  '({ SETS, ROUNDS_PER_GAME, BOSS_SECONDS, REVENGE_POINTS, makeDeck, dailySeed, makeDailyDeck, makeRevengeRounds, makeEndlessRound, endlessSeconds, makeRng, normalizePick, judgePick, judgeTimeout, scoreRound, streakTitle, summarize, shareText, libraryStats, deckReport, verdictCue })',
+  gameContext,
+);
 
 let checks = 0;
 let failures = 0;
@@ -517,6 +533,85 @@ const cueTimeout = verdictCue({ correct: false, kind: 'timeout' }, {});
 check('cue timeout: one low buzz', cueTimeout.kind === 'timeout' && cueTimeout.notes.join(',') === '170');
 check('cue labels name the frequencies',
   cueOk.label.includes('660') && cueBoss.label.includes('1320') && cueWrong.label.includes('170'));
+
+// Round-14 audit guards: article agreement, deck guarantees at
+// scale, fresh-deck repeats at scale, sentence-opening blanks,
+// and sound-label/target independence (the big sound word must
+// never leak which spelling is wanted).
+{
+  // a/an before the blank must match the shared sound's onset:
+  // vowel onsets take "an", except /w/ and /j/ onsets spelled
+  // with vowel letters (ONE, EWE) which take "a", and silent-h
+  // or vowel onsets spelled with consonants which take "an".
+  const aSoundLabels = new Set(['ONE', 'EWE', 'YOU']);
+  const anSoundWords = new Set(['hour', 'heir', 'honest', 'honor', 'aisle', 'isle']);
+  let articleChecked = 0;
+  let articleBad = 0;
+  for (const set of SETS) {
+    for (const entry of set.words) {
+      const m = entry.sentence.match(/\b(a|an)\s+___/i);
+      if (!m) continue;
+      articleChecked++;
+      let want = /^[AEIOU]/.test(set.sound) ? 'an' : 'a';
+      if (aSoundLabels.has(set.sound)) want = 'a';
+      if (anSoundWords.has(entry.w.toLowerCase())) want = 'an';
+      if (m[1].toLowerCase() !== want) articleBad++;
+    }
+  }
+  check('a/an sentences exist to guard', articleChecked === 30);
+  check('a/an agrees with the sound in all 30 sentences', articleBad === 0);
+
+  // Sentence-opening blanks: the UI capitalizes the filled
+  // word; the data side of the guard is that every such
+  // sentence really opens with the blank (no hidden prefix).
+  const opening = SETS.flatMap((s) => s.words).filter((e) => e.sentence.startsWith('___'));
+  check('17 sentences open with the blank', opening.length === 17);
+  check('opening blanks fill with a capitalizable word',
+    opening.every((e) => /^[A-Za-z]/.test(e.w)));
+
+  // Deck guarantees over 2,000 seeds: at least the three
+  // guaranteed three-way rounds, boss always three-way, no
+  // repeated sound inside a deck.
+  let minTriples = 99;
+  let bossBad = 0;
+  let dupBad = 0;
+  for (let seed = 1; seed <= 2000; seed++) {
+    const deck = makeDeck(SETS, seed);
+    minTriples = Math.min(minTriples, deck.filter((r) => r.set.words.length === 3).length);
+    if (deck[11].set.words.length !== 3) bossBad++;
+    if (new Set(deck.map((r) => r.sound)).size !== 12) dupBad++;
+  }
+  check('every deck holds at least 3 three-way sets (2000 seeds)', minTriples >= 3);
+  check('boss is always three-way (2000 seeds)', bossBad === 0);
+  check('no deck repeats a sound (2000 seeds)', dupBad === 0);
+
+  // Fresh decks steer fully around the previous game at scale.
+  let repeatBad = 0;
+  for (let seed = 1; seed <= 500; seed++) {
+    const prev = makeDeck(SETS, seed * 7 + 1).map((r) => r.sound);
+    const deck = makeDeck(SETS, seed * 13 + 5, ROUNDS_PER_GAME, prev);
+    if (deck.some((r) => prev.includes(r.sound))) repeatBad++;
+  }
+  check('fresh decks repeat 0 sounds vs last game (500 pairs)', repeatBad === 0);
+
+  // The sound label equals a member spelling in 110 sets; that
+  // member must be the target at the chance rate (1/2 pairs,
+  // 1/3 triples), never more often — the label carries no leak.
+  let labelRounds = 0;
+  let labelTarget = 0;
+  let labelExpected = 0;
+  for (let seed = 1; seed <= 2000; seed++) {
+    for (const round of makeDeck(SETS, seed)) {
+      const hit = round.set.words.find((e) => normalizePick(e.w) === normalizePick(round.sound));
+      if (!hit) continue;
+      labelRounds++;
+      labelExpected += 1 / round.set.words.length;
+      if (hit.w === round.target.w) labelTarget++;
+    }
+  }
+  check('label-member target rate matches chance within 1.5pt',
+    Math.abs(labelTarget / labelRounds - labelExpected / labelRounds) < 0.015);
+}
 
 console.log(`engine test: ${checks - failures}/${checks} checks passed (${SETS.length} sets)`);
 if (failures > 0) process.exit(1);

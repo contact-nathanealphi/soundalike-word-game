@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="SOUNDALIKE — a homophone spelling game: 128 sound-alike sets, 32 three-way traps, 12 ramping rounds, a FINAL SOUND boss, revenge rounds and a Daily Sound deck. Right sound. Wrong word.">
 <title>SOUNDALIKE — Right sound. Wrong word.</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <main id="app" aria-label="SOUNDALIKE, a homophone spelling game">
+  <div id="sticky-head">
   <header id="topbar">
     <div id="brand">
       <h1>SOUND<span class="brand-alt">ALIKE</span></h1>
@@ -18,11 +20,21 @@
       <div class="hud-cell"><span class="hud-label">STREAK</span><span class="hud-value" id="hud-streak">×0</span></div>
       <div class="hud-cell"><span class="hud-label">ROUND</span><span class="hud-value" id="hud-round">–/12</span></div>
       <div class="hud-cell"><span class="hud-label">TIME</span><span class="hud-value" id="hud-time">20s</span></div>
-      <button class="hud-cell hud-btn" id="sound-btn" type="button" aria-label="Toggle game sound">SOUND ON</button>
+      <button class="hud-cell hud-btn" id="sound-btn" type="button" aria-label="Toggle game sound" aria-pressed="true">SOUND ON</button>
     </div>
   </header>
 
   <div id="timerbar" aria-hidden="true"><div id="timerfill"></div></div>
+  </div>
+
+  <div id="boot-note" hidden>
+    <p><strong>SOUNDALIKE did not start.</strong> The game scripts could not run in this browser. Open this page in a current browser — double-clicking <strong>index.html</strong> works, no server or network needed — or serve the <strong>game/</strong> folder with any static file server.</p>
+  </div>
+  <noscript>
+    <div class="boot-note">
+      <p><strong>SOUNDALIKE needs JavaScript.</strong> Enable JavaScript and reload — the game runs fully offline in your browser, with no network and no install.</p>
+    </div>
+  </noscript>
 
   <section id="stage">
     <div id="prompt-card">
@@ -73,6 +85,16 @@
     <p id="twist-line"><strong>THE TWIST:</strong> words that sound identical but mean different things — your ears can't save you, only spelling can.</p>
   </footer>
 </main>
-<script type="module" src="./src/ui.js"></script>
+<script src="./src/words.js"></script>
+<script src="./src/engine.js"></script>
+<script src="./src/ui.js"></script>
+<script>
+  // If the game scripts never ran (blocked or unsupported), say
+  // so instead of leaving the static placeholder round on
+  // screen (round-14 audit). ui.js sets __soundalikeBooted.
+  setTimeout(function () {
+    if (!window.__soundalikeBooted) document.getElementById("boot-note").hidden = false;
+  }, 1500);
+</script>
 </body>
 </html>

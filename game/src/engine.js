@@ -2,13 +2,20 @@
 // seeded deck of rounds, judging a pick, and scoring it. ui.js draws
 // what this decides, and the node test plays whole games through it.
 
-export const ROUNDS_PER_GAME = 12;
-export const ROUND_SECONDS = 20;
-export const BOSS_SECONDS = 15;
-export const REVENGE_MAX = 3;
-export const REVENGE_POINTS = 75;
+"use strict";
 
-export function makeRng(seed) {
+// Classic script (no modules): loaded after words.js and before
+// ui.js, so the game also plays opened straight from disk
+// (file://), where ES module imports are blocked (round-14
+// audit). The node test loads this file and words.js through
+// node:vm and reads the same globals the page uses.
+const ROUNDS_PER_GAME = 12;
+const ROUND_SECONDS = 20;
+const BOSS_SECONDS = 15;
+const REVENGE_MAX = 3;
+const REVENGE_POINTS = 75;
+
+function makeRng(seed) {
   let state = (seed >>> 0) || 1;
   return function next() {
     state = (state * 1664525 + 1013904223) >>> 0;
@@ -31,7 +38,7 @@ function shuffled(items, rng) {
 // around the word, so "theyre", "THEY'RE", "they're" and a
 // sentence-habit "knight." all count as the same spelling card.
 // (Round-12 audit: trailing . , ! ? failed 288/288 typed words.)
-export function normalizePick(text) {
+function normalizePick(text) {
   return String(text ?? "")
     .trim()
     .toLowerCase()
@@ -42,7 +49,7 @@ export function normalizePick(text) {
 // One round: a set, the word the clue asks for, and the spelling
 // cards in play order (the set's words, shuffled). Later rounds hide
 // the clue ("sentence" mode) so only the sentence can save you.
-export function makeRound(set, rng, opts = {}) {
+function makeRound(set, rng, opts = {}) {
   const targetIndex = Math.floor(rng() * set.words.length);
   const target = set.words[targetIndex];
   const options = shuffled(set.words.map((entry) => entry.w), rng);
@@ -71,7 +78,7 @@ export function makeRound(set, rng, opts = {}) {
 // `avoid` lists sounds from the player's previous game: draws prefer
 // fresh sets and only repeat a sound when its tier pool runs dry,
 // so back-to-back games feel new. Daily decks pass no avoid list.
-export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME, avoid = []) {
+function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME, avoid = []) {
   const rng = makeRng(seed);
   const avoidSet = new Set(avoid);
   const pools = {
@@ -119,7 +126,7 @@ export function makeDeck(sets, seed, rounds = ROUNDS_PER_GAME, avoid = []) {
 // on identical rounds. The seed is a stable hash of the date text
 // ("2026-12-03"), so the same date always deals the same deck and
 // the next date deals a different one — no server, no network.
-export function dailySeed(dateStr) {
+function dailySeed(dateStr) {
   let hash = 2166136261;
   const text = String(dateStr);
   for (let i = 0; i < text.length; i++) {
@@ -129,7 +136,7 @@ export function dailySeed(dateStr) {
   return (hash >>> 0) || 1;
 }
 
-export function makeDailyDeck(sets, dateStr) {
+function makeDailyDeck(sets, dateStr) {
   return makeDeck(sets, dailySeed(dateStr));
 }
 
@@ -139,7 +146,7 @@ export function makeDailyDeck(sets, dateStr) {
 // The hardest misses return first — the FINAL SOUND boss, then the
 // clue-hidden rounds, then the rest — so the miss that stung most
 // is never crowded out by three early warm-up slips.
-export function makeRevengeRounds(results, seed) {
+function makeRevengeRounds(results, seed) {
   const rng = makeRng(seed);
   const missedSets = [];
   const seen = new Set();
@@ -177,7 +184,7 @@ export function makeRevengeRounds(results, seed) {
 // re-adds each pick), so its last entry is the previous round.
 // The round carries its real clock (15s shrinking to 10s), so the
 // engine and the screen can never disagree about the time left.
-export function makeEndlessRound(sets, rng, usedSounds, streak) {
+function makeEndlessRound(sets, rng, usedSounds, streak) {
   const fresh = sets.filter((s) => !usedSounds.has(s.sound));
   const pool = fresh.length
     ? fresh
@@ -195,11 +202,11 @@ export function makeEndlessRound(sets, rng, usedSounds, streak) {
   });
 }
 
-export function endlessSeconds(streak) {
+function endlessSeconds(streak) {
   return Math.max(10, 15 - Math.floor(streak / 3));
 }
 
-export function judgePick(round, pick) {
+function judgePick(round, pick) {
   const wanted = normalizePick(pick);
   const picked = round.set.words.find((entry) => normalizePick(entry.w) === wanted);
   if (!picked) {
@@ -226,7 +233,7 @@ export function judgePick(round, pick) {
   };
 }
 
-export function judgeTimeout(round) {
+function judgeTimeout(round) {
   return {
     kind: "timeout",
     correct: false,
@@ -245,7 +252,7 @@ export function judgeTimeout(round) {
 // triple). The FINAL SOUND boss round pays double again. Revenge
 // rounds pay a flat 75 — the prize is clearing the pair, not the
 // clock.
-export function scoreRound(verdict, secondsLeft, streakBefore, round = {}) {
+function scoreRound(verdict, secondsLeft, streakBefore, round = {}) {
   if (!verdict.correct) return { points: 0, streak: 0, multiplier: 1, speed: 0, bossFactor: 1 };
   const streak = streakBefore + 1;
   if (round.revenge) return { points: REVENGE_POINTS, streak, multiplier: 1, speed: 0, bossFactor: 1 };
@@ -256,14 +263,14 @@ export function scoreRound(verdict, secondsLeft, streakBefore, round = {}) {
   return { points: (100 + speed) * multiplier * bossFactor, streak, multiplier, speed, bossFactor };
 }
 
-export function streakTitle(streak) {
+function streakTitle(streak) {
   if (streak >= 9) return "LEGENDARY EAR";
   if (streak >= 6) return "UNSTOPPABLE";
   if (streak >= 3) return "ON FIRE";
   return "";
 }
 
-export function gradeFor(correctCount, rounds = ROUNDS_PER_GAME) {
+function gradeFor(correctCount, rounds = ROUNDS_PER_GAME) {
   const share = rounds === 0 ? 0 : correctCount / rounds;
   if (share >= 1) return { grade: "PERFECT EAR", note: "Every sound spelled right. The dictionary fears you." };
   if (share >= 0.8) return { grade: "WORDSMITH", note: "Your ear and your spelling agree — almost always." };
@@ -272,7 +279,7 @@ export function gradeFor(correctCount, rounds = ROUNDS_PER_GAME) {
   return { grade: "STATIC", note: "All noise, no signal — yet. The recap below is your training set." };
 }
 
-export function summarize(results) {
+function summarize(results) {
   const correct = results.filter((r) => r.verdict.correct).length;
   const missed = results
     .filter((r) => !r.verdict.correct)
@@ -302,7 +309,7 @@ export function summarize(results) {
 
 // A result line players can paste anywhere: grade, score, and a
 // green/red square per round so friends can read the run at a glance.
-export function shareText(summary, results, extra = {}) {
+function shareText(summary, results, extra = {}) {
   const squares = results.map((r) => (r.verdict.correct ? "🟩" : "🟥")).join("");
   const lines = [
     `SOUNDALIKE — ${summary.grade}`,
@@ -325,7 +332,7 @@ export function shareText(summary, results, extra = {}) {
 // Library counts shown on the start screen and in the README. They
 // are computed from the word list itself, so the numbers a player
 // reads can never drift from the sets actually in the game.
-export function libraryStats(sets) {
+function libraryStats(sets) {
   return {
     sets: sets.length,
     words: sets.reduce((n, s) => n + s.words.length, 0),
@@ -340,7 +347,7 @@ export function libraryStats(sets) {
 // one the player already faced. The screen stamps these numbers
 // next to the round badge, so the fresh-deck promise is a measured
 // fact on screen, not a slogan.
-export function deckReport(deck, previousSounds = []) {
+function deckReport(deck, previousSounds = []) {
   const prev = new Set(previousSounds);
   const sounds = deck.map((r) => r.sound);
   const repeats = sounds.filter((s) => prev.has(s));
@@ -361,7 +368,7 @@ export function deckReport(deck, previousSounds = []) {
 // (or a screenshot) reads always matches the sound that was made.
 // Correct: two rising notes; a correct FINAL SOUND adds a third,
 // higher one; any miss (wrong word or timeout): one low buzz.
-export function verdictCue(verdict, round = {}) {
+function verdictCue(verdict, round = {}) {
   if (verdict.correct) {
     return round.boss
       ? { kind: "boss-correct", notes: [660, 880, 1320], label: "three rising notes — 660 → 880 → 1320 Hz" }

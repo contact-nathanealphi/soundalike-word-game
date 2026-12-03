@@ -13,7 +13,14 @@
 // only its own spelling can fill the blank — in the sentence-only
 // rounds the sentence alone must decide.
 
-export const SETS = [
+"use strict";
+
+// Classic script (no modules): index.html loads words.js, then
+// engine.js, then ui.js, so the game also plays opened straight
+// from disk (file://), where ES module imports are blocked
+// (round-14 audit: the module build showed a dead placeholder
+// page from disk while main.ts promised it plays offline).
+const SETS = [
   // ---- tier 1: everyday pairs most players have met ----
   { sound: "SEA", tier: 1, words: [
     { w: "sea", clue: "the salt water that covers the earth", sentence: "The ship sailed across the ___." },

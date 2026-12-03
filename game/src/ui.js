@@ -4,25 +4,14 @@
 // scenes stage real game states for the entry screenshots (same
 // code, seeded deck).
 
-import { SETS } from "./words.js";
-import {
-  ROUNDS_PER_GAME,
-  ROUND_SECONDS,
-  makeDeck,
-  dailySeed,
-  makeRevengeRounds,
-  makeEndlessRound,
-  makeRng,
-  judgePick,
-  judgeTimeout,
-  scoreRound,
-  streakTitle,
-  summarize,
-  shareText,
-  libraryStats,
-  deckReport,
-  verdictCue,
-} from "./engine.js";
+"use strict";
+
+// Classic script (no modules): words.js (SETS) and engine.js
+// (deck building, judging, scoring) load before this file and
+// share their top-level names, so the game also plays opened
+// straight from disk (file://), where ES module imports are
+// blocked (round-14 audit: the module build showed a dead
+// placeholder page from disk).
 
 const el = (id) => document.getElementById(id);
 const els = {
@@ -75,7 +64,10 @@ const TIPS = [
   "Tip: read the sentence with each spelling in the blank. Only one meaning fits.",
   "Tip: a streak of 3 pays double. Slow down for one round to protect it.",
   "Tip: hard rounds hide the clue — the sentence alone decides.",
-  "Tip: type the spelling instead of clicking when you are sure; it is faster.",
+  // Round-14 audit: this tip claimed typing "is faster" — typing
+  // averages 5.5 keystrokes against one click, so it steered
+  // players to the slower input and cost them speed bonus.
+  "Tip: clicking a card is the quickest answer; typing the spelling works too.",
   "Tip: the FINAL SOUND pays double. Save your sharpest spelling for it.",
 ];
 
@@ -184,11 +176,29 @@ function ensureAudio() {
   if (state.audioCtx?.state === "suspended") state.audioCtx.resume();
 }
 
-els.soundBtn.addEventListener("click", () => {
-  state.soundOn = !state.soundOn;
+// Every sound toggle on screen (the HUD button and the one on
+// each overlay card) shows the same state, in words and in
+// aria-pressed, so a screen-reader player hears the state the
+// button's label alone ("Toggle game sound") never carried
+// (round-14 audit: aria-pressed was missing, and the HUD button
+// sat inert under the start overlay, so muting before the first
+// timed round was impossible).
+function syncSoundButtons() {
   els.soundBtn.textContent = state.soundOn ? "SOUND ON" : "SOUND OFF";
+  els.soundBtn.setAttribute("aria-pressed", String(state.soundOn));
+  for (const btn of document.querySelectorAll(".sound-toggle")) {
+    btn.textContent = state.soundOn ? "Sound: ON — tap to mute" : "Sound: OFF — tap to unmute";
+    btn.setAttribute("aria-pressed", String(state.soundOn));
+  }
+}
+
+function toggleSound() {
+  state.soundOn = !state.soundOn;
+  syncSoundButtons();
   if (state.soundOn) ensureAudio();
-});
+}
+
+els.soundBtn.addEventListener("click", toggleSound);
 
 function badgeText(round) {
   if (state.phase === "revenge") return "REVENGE — THE PAIR STRIKES BACK · +75";
@@ -383,6 +393,19 @@ function startClock() {
   state.timerId = setInterval(tickClock, 100);
 }
 
+// Hand the keyboard to the new round without letting the focus
+// scroll the page: a plain focus() scrolled the phone viewport
+// to the type box, pushing the sound, clue, sentence and timer
+// off-screen at the very moment the clock started (round-14
+// audit: scrollY 698 at 360x640, HUD time at y=-523). Focus
+// lands with preventScroll, and the page returns to the top so
+// the round is read from its first line; the sticky header
+// keeps the clock visible while the player scrolls to answer.
+function focusRoundInput() {
+  els.typeInput.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
 function stopClock() {
   if (state.timerId !== null) {
     clearInterval(state.timerId);
@@ -450,11 +473,33 @@ function markOptions(pick) {
     }
   }
   const blank = document.getElementById("blank");
-  if (blank) blank.textContent = round.target.w;
+  if (blank) {
+    // A blank that opens its sentence takes a capital when the
+    // answer fills it, the way the printed sentence would read
+    // (round-14 audit: 16 of the 17 sentence-opening blanks
+    // displayed lowercase — "you're going to love this.").
+    // Display only: judging still uses the card's spelling.
+    const opensSentence = round.target.sentence.trimStart().startsWith("___");
+    const w = round.target.w;
+    blank.textContent = opensSentence ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+  }
 }
 
 function answer(pick) {
   if (!state.playing || state.answered) return;
+  // Score the click at the moment it lands, not at the last
+  // 100ms tick: the tick value is up to 100ms stale, which paid
+  // a speed point the player had not earned in 12-25% of
+  // answers (up to 6 points with streak and boss multipliers)
+  // and let clicks up to 100ms past the deadline still count
+  // (round-14 audit). A click at or past the deadline is a
+  // timeout, exactly as the wall clock says. Staged screenshot
+  // scenes run no timer (timerId null) and keep their staged
+  // secondsLeft.
+  if (state.timerId !== null) {
+    state.secondsLeft = Math.max(0, (state.deadlineMs - performance.now()) / 1000);
+    if (state.secondsLeft <= 0 && pick !== null) pick = null;
+  }
   const round = currentRound();
   const verdict = pick === null ? judgeTimeout(round) : judgePick(round, pick);
   if (verdict.kind === "unknown") {
@@ -528,6 +573,13 @@ function answer(pick) {
 }
 
 function nextRound() {
+  // One Next activation advances exactly one round: a double
+  // activation (double-tap, key repeat, assistive double-fire)
+  // used to skip a round outright (round-14 audit: 1/12 -> 3/12
+  // on a double click). After the first activation the new
+  // round is unanswered (or the results are up and play has
+  // stopped), so a second call has nothing to advance.
+  if (!state.playing || !state.answered) return;
   if (state.phase === "endless") {
     if (state.endlessOver) {
       showResults();
@@ -537,7 +589,7 @@ function nextRound() {
     state.endlessRound.endless = true;
     rememberEndless(state.endlessRound.sound);
     renderRound();
-    els.typeInput.focus();
+    focusRoundInput();
     return;
   }
   state.index += 1;
@@ -546,7 +598,7 @@ function nextRound() {
     return;
   }
   renderRound();
-  els.typeInput.focus();
+  focusRoundInput();
 }
 
 // Sounds from the player's previous regular game, kept in
@@ -603,7 +655,7 @@ function startGame(gameSeed, dailyDate = null) {
   // Hand the keyboard to the round at once: without this, focus
   // falls to <body> when the overlay hides and a keyboard player
   // starts blind (round-12 audit).
-  els.typeInput.focus();
+  focusRoundInput();
 }
 
 // Daily Sound: today's seeded deck (UTC day) — the same twelve
@@ -624,7 +676,7 @@ function startRevenge() {
   state.playing = true;
   setOverlayVisible(false);
   renderRound();
-  els.typeInput.focus();
+  focusRoundInput();
 }
 
 // Keeps endlessUsed in play order: re-adding a sound moves it to
@@ -651,7 +703,7 @@ function startEndless() {
   rememberEndless(state.endlessRound.sound);
   setOverlayVisible(false);
   renderRound();
-  els.typeInput.focus();
+  focusRoundInput();
 }
 
 // The results deck line: what the deck just played actually held —
@@ -708,7 +760,7 @@ function showResults() {
   const card = document.createElement("div");
   card.className = "overlay-card";
   card.innerHTML = `
-    <h2>${summary.grade}</h2>
+    <div class="card-head"><h2>${summary.grade}</h2><button class="small-btn sound-toggle" type="button" aria-pressed="true">Sound: ON — tap to mute</button></div>
     <p class="overlay-sub">${summary.note}</p>
     <p class="final-score">${displayScore} of ${summary.maxScore} points</p>
     <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared (+${revengePoints})` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest} · best endless score ${state.endlessBestScore}` : ""}</p>
@@ -731,7 +783,12 @@ function showResults() {
   // leaving focus on a control the overlay covers (round-12).
   els.nextBtn.hidden = true;
   setOverlayVisible(true);
-  (el("revenge-btn") ?? el("again-btn")).focus();
+  syncSoundButtons();
+  card.querySelector(".sound-toggle").addEventListener("click", toggleSound);
+  // Focus without scrolling: the grade stays at the top of the
+  // card and the sticky buttons stay in view (round-14 audit:
+  // plain focus() scrolled phone cards to their bottoms).
+  (el("revenge-btn") ?? el("again-btn")).focus({ preventScroll: true });
   el("again-btn").addEventListener("click", () =>
     startGame(Math.floor(Math.random() * 1e9) + 1),
   );
@@ -760,7 +817,7 @@ function showStart() {
   const card = document.createElement("div");
   card.className = "overlay-card";
   card.innerHTML = `
-    <h2>SOUND<span class="brand-alt">ALIKE</span></h2>
+    <div class="card-head"><h2>SOUND<span class="brand-alt">ALIKE</span></h2><button class="small-btn sound-toggle" type="button" aria-pressed="true">Sound: ON — tap to mute</button></div>
     <p class="overlay-sub">Right sound. Wrong word. — a spelling game for people who trust their ears too much.</p>
     <div class="example-row">
       <div class="example-sound">SOUNDS LIKE<br><strong>NITE</strong><br>Clue: a soldier in armor</div>
@@ -777,7 +834,13 @@ function showStart() {
   els.overlay.innerHTML = "";
   els.overlay.append(card);
   setOverlayVisible(true);
-  el("start-btn").focus();
+  syncSoundButtons();
+  card.querySelector(".sound-toggle").addEventListener("click", toggleSound);
+  // Focus without scrolling: the title and worked example stay
+  // at the top of the card and the sticky Start button stays in
+  // view (round-14 audit: plain focus() scrolled the phone
+  // start card 960px to its bottom, hiding both).
+  el("start-btn").focus({ preventScroll: true });
   el("start-btn").addEventListener("click", () => startGame(seed));
   el("daily-btn").addEventListener("click", () => startDaily());
 }
@@ -793,6 +856,10 @@ els.typeForm.addEventListener("submit", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (!state.playing || state.answered) return;
+  // Modified digits belong to the browser (Ctrl+1 switches
+  // tabs), never to the game (round-14 audit: Ctrl+1 answered
+  // card 1).
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const n = Number(event.key);
   if (n < 1 || n > 3) return;
   if (document.activeElement === els.typeInput && els.typeInput.value.trim() !== "") return;
@@ -874,3 +941,9 @@ function stageShot() {
 }
 
 stageShot();
+
+// The boot notice in index.html watches for this flag: if the
+// game scripts never run (script blocked, ancient browser), the
+// notice explains how to run the game instead of leaving the
+// static placeholder round on screen (round-14 audit).
+window.__soundalikeBooted = true;

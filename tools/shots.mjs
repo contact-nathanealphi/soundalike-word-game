@@ -267,8 +267,50 @@ const phonePage = await phoneCtx.newPage();
 phonePage.on('pageerror', (e) => pageErrors.push(`phone:${String(e)}`));
 await phonePage.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
 await phonePage.waitForTimeout(200);
+// Round-14 audit: the start card must open at its title with
+// Start in view (autofocus used to scroll it 960px to the
+// bottom), and its sound toggle must mute before the first
+// timed round (the HUD button sat inert under the overlay).
+const startCard = await phonePage.evaluate(() => {
+  const card = document.querySelector('.overlay-card');
+  const btn = document.getElementById('start-btn').getBoundingClientRect();
+  const title = card.querySelector('h2').getBoundingClientRect();
+  return {
+    scrollTop: card.scrollTop,
+    startVisible: btn.top >= 0 && btn.bottom <= innerHeight,
+    titleVisible: title.top >= 0 && title.bottom <= innerHeight,
+  };
+});
+await phonePage.tap('.sound-toggle');
+await phonePage.waitForTimeout(120);
+const mutedState = await phonePage.evaluate(() => ({
+  pressed: document.querySelector('.sound-toggle').getAttribute('aria-pressed'),
+  hud: document.getElementById('sound-btn').textContent,
+  hudPressed: document.getElementById('sound-btn').getAttribute('aria-pressed'),
+}));
+await phonePage.tap('.sound-toggle');
+await phonePage.waitForTimeout(120);
+const unmutedPressed = await phonePage.evaluate(() => document.querySelector('.sound-toggle').getAttribute('aria-pressed'));
+const sawStartCard = startCard.scrollTop === 0 && startCard.startVisible && startCard.titleVisible
+  && mutedState.pressed === 'false' && mutedState.hud === 'SOUND OFF' && mutedState.hudPressed === 'false'
+  && unmutedPressed === 'true';
+console.log(`smoke: phone start card top+sticky-start+mute=${sawStartCard} (${JSON.stringify(startCard)} muted=${JSON.stringify(mutedState)})`);
 await phonePage.tap('#start-btn');
 await phonePage.waitForTimeout(250);
+// Round-14 audit: at round start the phone must show the round
+// from its first line — page at the top, sound word and clock
+// in view (focus used to scroll both off-screen).
+const roundStart = await phonePage.evaluate(() => {
+  const sound = document.getElementById('sound-word').getBoundingClientRect();
+  const time = document.getElementById('hud-time').getBoundingClientRect();
+  return {
+    scrollY: Math.round(scrollY),
+    soundVisible: sound.top >= 0 && sound.bottom <= innerHeight,
+    timeVisible: time.top >= 0 && time.bottom <= innerHeight,
+  };
+});
+const sawRoundStart = roundStart.scrollY === 0 && roundStart.soundVisible && roundStart.timeVisible;
+console.log(`smoke: phone round-start top+sound+clock visible=${sawRoundStart} (${JSON.stringify(roundStart)})`);
 const phoneMetrics = await phonePage.evaluate(() => {
   const heights = {};
   for (const [name, sel] of [['option', '.option'], ['type-go', '#type-go'], ['type-input', '#type-input'], ['sound-btn', '#sound-btn']]) {
@@ -288,10 +330,76 @@ const sawPhoneFit = phoneMetrics.docW === phoneMetrics.innerW
 console.log(`smoke: phone 360px fit=${sawPhoneFit} (docW=${phoneMetrics.docW} heights=${JSON.stringify(phoneMetrics.heights)} no-autocorrect=${phoneMetrics.noAutocorrect})`);
 await phoneCtx.close();
 
+// Round-14 guards: tablet-width long labels, modified-digit
+// and Next double-activation input guards, sentence-opening
+// capitalization, visible keyboard focus, and playing opened
+// straight from disk (file://).
+const tabletCtx = await browser.newContext({ viewport: { width: 768, height: 1024 } });
+const tabletPage = await tabletCtx.newPage();
+tabletPage.on('pageerror', (e) => pageErrors.push(`tablet:${String(e)}`));
+await tabletPage.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
+await tabletPage.click('#start-btn');
+await tabletPage.waitForTimeout(200);
+const tabletFit = await tabletPage.evaluate(() => {
+  const sw = document.getElementById('sound-word');
+  let worst = 0;
+  for (const label of ['STATIONARY', 'PRINCIPAL', 'ALLOWED', 'WEATHER', 'MORNING', 'COUNSEL']) {
+    sw.textContent = label;
+    worst = Math.max(worst, document.documentElement.scrollWidth - innerWidth);
+  }
+  return { overflow: worst };
+});
+const sawTabletFit = tabletFit.overflow <= 0;
+console.log(`smoke: tablet 768px long labels fit=${sawTabletFit} (overflow=${tabletFit.overflow})`);
+await tabletCtx.close();
+
+await page.goto(`${base}/index.html?seed=16`, { waitUntil: 'load' });
+await page.keyboard.press('Tab');
+await page.waitForTimeout(80);
+const focusRing = await page.evaluate(() => {
+  const cs = getComputedStyle(document.activeElement);
+  return { style: cs.outlineStyle, width: cs.outlineWidth };
+});
+const sawFocusRing = focusRing.style === 'solid' && focusRing.width === '3px';
+console.log(`smoke: keyboard focus ring=${sawFocusRing} (${JSON.stringify(focusRing)})`);
+await page.click('#start-btn');
+await page.waitForTimeout(150);
+const ctrlGuard = await page.evaluate(() => {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', ctrlKey: true, bubbles: true, cancelable: true }));
+  return { answered: !!document.querySelector('.option.correct, .option.wrong') };
+});
+await page.evaluate(() => {
+  const btn = [...document.querySelectorAll('.option')].find((o) => o.dataset.word === "you're");
+  btn.click();
+});
+await page.waitForSelector('.feedback-box', { timeout: 3000 });
+const filledBlank = await page.$eval('#blank', (e) => e.textContent);
+const nextGuard = await page.evaluate(() => {
+  const nb = document.getElementById('next-btn');
+  nb.click();
+  nb.click();
+  return document.getElementById('hud-round').textContent;
+});
+const sawInputGuards = ctrlGuard.answered === false && filledBlank === "You're" && nextGuard === '2/12';
+console.log(`smoke: ctrl-digit guard + You're capital + Next single-advance=${sawInputGuards} (ctrlAnswered=${ctrlGuard.answered} blank=${filledBlank} round=${nextGuard})`);
+
+const filePage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+filePage.on('pageerror', (e) => pageErrors.push(`file:${String(e)}`));
+await filePage.goto(`file://${join(gameDir, 'index.html')}`, { waitUntil: 'load' });
+await filePage.waitForTimeout(300);
+const fileBoot = await filePage.evaluate(() => ({
+  startBtn: !!document.getElementById('start-btn'),
+  booted: window.__soundalikeBooted === true,
+  bootNoteHidden: document.getElementById('boot-note').hidden,
+}));
+const sawFileBoot = fileBoot.startBtn && fileBoot.booted && fileBoot.bootNoteHidden;
+console.log(`smoke: plays from disk file://=${sawFileBoot} (${JSON.stringify(fileBoot)})`);
+await filePage.close();
+
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || !sawStartCard || !sawRoundStart || !sawTabletFit || !sawFocusRing || !sawInputGuards || !sawFileBoot || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();
