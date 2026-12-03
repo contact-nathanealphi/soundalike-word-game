@@ -203,7 +203,7 @@ export const SETS = [
     { w: "waste", clue: "to use something carelessly, or rubbish", sentence: "Do not ___ water." },
   ] },
   { sound: "CELL", tier: 2, words: [
-    { w: "cell", clue: "a tiny room, or the smallest unit of life", sentence: "Every plant is made of ___s." },
+    { w: "cell", clue: "a tiny room, or the smallest unit of life", sentence: "The smallest building block of a plant is a ___." },
     { w: "sell", clue: "to give something in exchange for money", sentence: "They ___ fruit at the market." },
   ] },
   { sound: "BERRY", tier: 2, words: [
@@ -262,7 +262,7 @@ export const SETS = [
     { w: "site", clue: "a place where something is built or happens", sentence: "The ___ of the new school is empty land." },
   ] },
   { sound: "SENT", tier: 2, words: [
-    { w: "cent", clue: "one hundredth of a dollar", sentence: "It costs fifty ___s — half a dollar." },
+    { w: "cent", clue: "one hundredth of a dollar", sentence: "Fifty times one ___ makes half a dollar." },
     { w: "scent", clue: "a smell, pleasant or not", sentence: "The ___ of roses filled the room." },
     { w: "sent", clue: "caused something to go, in the past", sentence: "She ___ the letter yesterday." },
   ] },
@@ -471,7 +471,7 @@ export const SETS = [
     { w: "capitol", clue: "the building where lawmakers meet", sentence: "The dome tops the ___." },
   ] },
   { sound: "CAR-UT", tier: 3, words: [
-    { w: "carat", clue: "a unit for the weight of gems", sentence: "The diamond is two ___s." },
+    { w: "carat", clue: "a unit for the weight of gems", sentence: "The gemstone weighs exactly one ___." },
     { w: "caret", clue: "a mark showing where to insert text", sentence: "Put a ___ between the words." },
     { w: "carrot", clue: "an orange root vegetable", sentence: "The rabbit nibbled a ___." },
   ] },
@@ -551,7 +551,7 @@ export const SETS = [
   { sound: "WAIL", tier: 3, words: [
     { w: "wail", clue: "to cry out loudly in pain or grief", sentence: "We heard the baby ___ all night long." },
     { w: "whale", clue: "the largest sea animal, a mammal", sentence: "A blue ___ surfaced beside our boat." },
-    { w: "wale", clue: "a raised ridge in woven cloth", sentence: "The corduroy's ___s run in neat ridges." },
+    { w: "wale", clue: "a raised ridge in woven cloth", sentence: "In corduroy, the raised lines run in neat ridges — each line is a ___." },
   ] },
   { sound: "SEAR", tier: 3, words: [
     { w: "sear", clue: "to burn the surface quickly with fierce heat", sentence: "___ the steak for one minute on each side." },

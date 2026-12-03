@@ -207,7 +207,7 @@ export function judgePick(round, pick) {
       kind: "unknown",
       correct: false,
       headline: "That spelling is not on the table",
-      detail: "The round is still open and the clock is running — pick a spelling card, or type one of them exactly.",
+      detail: "The round is still open and the clock is running — pick a spelling card, or type one of the spellings.",
     };
   }
   if (picked.w === round.target.w) {
@@ -235,16 +235,23 @@ export function judgeTimeout(round) {
   };
 }
 
-// Scoring: a correct pick pays 100 plus up to 50 for speed, and a
-// streak multiplies the round (streak 3+ pays double, 6+ triple).
-// The FINAL SOUND boss round pays double again. Revenge rounds pay a
-// flat 75 — the prize is clearing the pair, not the clock.
+// Scoring: a correct pick pays 100 plus a speed bonus of up to 50
+// for the share of the clock still left — an instant answer pays
+// the full 50 on every round's clock, half the clock left pays 25
+// (round-13 audit: the old flat 2.5-per-second bonus capped at
+// 45/40/38 on the 18s/16s/15s clocks, so "up to 50" was false in
+// 8 of 12 rounds and identical speed paid less late in the game).
+// A streak multiplies the round (streak 3+ pays double, 6+
+// triple). The FINAL SOUND boss round pays double again. Revenge
+// rounds pay a flat 75 — the prize is clearing the pair, not the
+// clock.
 export function scoreRound(verdict, secondsLeft, streakBefore, round = {}) {
   if (!verdict.correct) return { points: 0, streak: 0, multiplier: 1, speed: 0, bossFactor: 1 };
   const streak = streakBefore + 1;
   if (round.revenge) return { points: REVENGE_POINTS, streak, multiplier: 1, speed: 0, bossFactor: 1 };
   const multiplier = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
-  const speed = Math.max(0, Math.min(50, Math.round(secondsLeft * 2.5)));
+  const roundSeconds = round.seconds ?? ROUND_SECONDS;
+  const speed = Math.max(0, Math.min(50, Math.round((50 * secondsLeft) / roundSeconds)));
   const bossFactor = round.boss ? 2 : 1;
   return { points: (100 + speed) * multiplier * bossFactor, streak, multiplier, speed, bossFactor };
 }

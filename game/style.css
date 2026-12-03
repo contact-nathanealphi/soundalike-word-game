@@ -495,3 +495,39 @@ html, body {
   color: var(--muted);
 }
 .ladder-step.lit { border-color: var(--amber); color: var(--amber); }
+
+/* ---- narrow screens (phones): the two booth panels stack, the
+   HUD wraps, and every tap target stays at least 44px tall.
+   (Round-13 audit: at 360px the desktop grid overflowed to
+   626px wide — the sound word and options were clipped.) ---- */
+@media (max-width: 720px) {
+  #app { padding: 6px 10px; }
+  #brand h1 { font-size: 27px; letter-spacing: 1px; }
+  #tagline { font-size: 16px; }
+  #hud { flex-wrap: wrap; width: 100%; }
+  .hud-cell { min-width: 0; flex: 1 1 28%; padding: 5px 6px; }
+  .hud-value { font-size: 20px; }
+  #stage { grid-template-columns: 1fr; }
+  #prompt-card, #answer-side { min-width: 0; padding: 10px 14px; }
+  #round-badge, #deck-stamp { font-size: 14.5px; max-width: 100%; }
+  #sound-word { font-size: 50px; letter-spacing: 2px; overflow-wrap: anywhere; }
+  #clue-line, #sentence-line { font-size: 20px; }
+  .dot { width: 28px; height: 28px; font-size: 14px; }
+  .option { font-size: 25px; padding: 10px 14px; min-height: 48px; }
+  #type-input { min-width: 0; min-height: 44px; }
+  #type-go, #next-btn, .big-btn, .small-btn { min-height: 44px; }
+  .feedback-head { font-size: 24px; }
+  .feedback-detail, .cue-line { font-size: 18px; }
+  #overlay { padding: 10px; }
+  .overlay-card { padding: 12px 16px; }
+  .overlay-card h2 { font-size: 29px; }
+  .overlay-sub { font-size: 17px; }
+  .overlay-rules { font-size: 17px; }
+  .example-row { flex-wrap: wrap; }
+  .example-row > div { flex: 1 1 150px; }
+  .start-buttons { flex-direction: column; }
+  .final-score { font-size: 38px; }
+  .stats-strip { font-size: 16.5px; }
+  .stats-strip strong { font-size: 20px; }
+  .proof-line { font-size: 16.5px; }
+}

@@ -257,10 +257,41 @@ const sawDaily = dailyStats.includes(`DAILY SOUND ${todayStr}`) && dailyShareVal
 console.log(`smoke: daily-sound badge+stamp+share=${sawDaily} (${todayStr}) deck-line: ${dailyDeckLine.replace(/\s+/g, ' ').trim()}`);
 if (!sawDaily) throw new Error('daily sound stamp or share line missing');
 
+// Phone layout (round-13 audit: the desktop grid overflowed to
+// 626px on a 360px screen): at 360px the page must fit the
+// screen exactly, tap targets stay >= 44px, and the type box
+// must refuse autocorrect so a phone keyboard cannot rewrite
+// the spelling being tested.
+const phoneCtx = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true });
+const phonePage = await phoneCtx.newPage();
+phonePage.on('pageerror', (e) => pageErrors.push(`phone:${String(e)}`));
+await phonePage.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
+await phonePage.waitForTimeout(200);
+await phonePage.tap('#start-btn');
+await phonePage.waitForTimeout(250);
+const phoneMetrics = await phonePage.evaluate(() => {
+  const heights = {};
+  for (const [name, sel] of [['option', '.option'], ['type-go', '#type-go'], ['type-input', '#type-input'], ['sound-btn', '#sound-btn']]) {
+    heights[name] = Math.round(document.querySelector(sel).getBoundingClientRect().height);
+  }
+  const input = document.getElementById('type-input');
+  return {
+    docW: document.documentElement.scrollWidth,
+    innerW: innerWidth,
+    heights,
+    noAutocorrect: input.getAttribute('autocorrect') === 'off' && input.getAttribute('autocapitalize') === 'off',
+  };
+});
+const sawPhoneFit = phoneMetrics.docW === phoneMetrics.innerW
+  && Object.values(phoneMetrics.heights).every((h) => h >= 44)
+  && phoneMetrics.noAutocorrect;
+console.log(`smoke: phone 360px fit=${sawPhoneFit} (docW=${phoneMetrics.docW} heights=${JSON.stringify(phoneMetrics.heights)} no-autocorrect=${phoneMetrics.noAutocorrect})`);
+await phoneCtx.close();
+
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();

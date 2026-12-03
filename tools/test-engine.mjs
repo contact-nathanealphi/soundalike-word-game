@@ -157,6 +157,19 @@ check('typed target with period counts', judgePick(round, `${round.target.w}.`).
 check('typed sibling with period stays wrong-word', judgePick(round, `${wrongWord},`).kind === 'wrong-word');
 check('punctuation-only typed stays unknown', judgePick(round, '...').kind === 'unknown');
 
+// Round 13: the blank always stands alone — no sentence glues a
+// letter onto it ("___s"), so the word as printed in the sentence
+// is exactly the spelling card a player would type. (4 sentences
+// rejected their own printed word before this.)
+check('no sentence glues a suffix onto the blank',
+  SETS.every((s) => s.words.every((e) => !/___[a-z']/i.test(e.sentence))));
+check('filled sentence contains the target as a whole word',
+  SETS.every((s) => s.words.every((e) => new RegExp(`\\b${e.w.replace(/'/g, "['’]?")}\\b`, 'i').test(e.sentence.replace('___', e.w)))));
+check('typed word as printed in its sentence is accepted',
+  SETS.every((s) => s.words.every((e) => judgePick({ set: s, target: e }, e.w).correct)));
+check('unknown-pick guidance matches the forgiving typed rules',
+  !judgePick(round, 'zzzzz').detail.includes('exactly'));
+
 // Scoring: speed bonus bounds, streak multipliers, boss double,
 // revenge flat points, streak titles.
 check('instant correct pays 150', scoreRound({ correct: true }, 20, 0).points === 150);
@@ -165,7 +178,7 @@ check('wrong pick pays 0 and resets streak',
   scoreRound({ correct: false }, 20, 5).points === 0 && scoreRound({ correct: false }, 20, 5).streak === 0);
 check('streak 3 pays double', scoreRound({ correct: true }, 20, 2).multiplier === 2);
 check('streak 6 pays triple', scoreRound({ correct: true }, 20, 5).multiplier === 3);
-check('boss correct pays double again', scoreRound({ correct: true }, 15, 0, { boss: true }).points === 276);
+check('boss correct pays double again', scoreRound({ correct: true }, 15, 0, { boss: true, seconds: 15 }).points === 300);
 check('score exposes its speed breakdown',
   scoreRound({ correct: true }, 20, 0).speed === 50 &&
   scoreRound({ correct: true }, 10, 2).speed === 25 &&
@@ -173,6 +186,15 @@ check('score exposes its speed breakdown',
   scoreRound({ correct: true }, 15, 5, { boss: true }).bossFactor === 2 &&
   scoreRound({ correct: false }, 20, 5).speed === 0);
 check('revenge clear pays flat 75', scoreRound({ correct: true }, 3, 4, { revenge: true }).points === REVENGE_POINTS);
+// Round 13: the speed bonus is the share of the round's own clock
+// beaten, so "up to 50" is true on every clock (the flat rate
+// capped at 45/40/38 on the tighter clocks).
+check('instant answer pays full 50 speed on every clock',
+  [20, 18, 16, 15, 10].every((s) => scoreRound({ correct: true }, s, 0, { seconds: s }).speed === 50));
+check('half the clock left pays 25 speed on any clock',
+  [20, 18, 16, 15, 10].every((s) => scoreRound({ correct: true }, s / 2, 0, { seconds: s }).speed === 25));
+check('deck ceiling is 4800 (instant-perfect on every clock)',
+  summarize(playGame(makeDeck(SETS, 42), (r) => r.target.w).results).maxScore === 4800);
 check('revenge miss pays 0', scoreRound({ correct: false }, 3, 4, { revenge: true }).points === 0);
 check('streak titles escalate', streakTitle(3) === 'ON FIRE' && streakTitle(6) === 'UNSTOPPABLE' && streakTitle(9) === 'LEGENDARY EAR' && streakTitle(2) === '');
 
@@ -195,7 +217,7 @@ check('perfect game: 12 correct', perfect.summary.correct === 12);
 check('perfect game: PERFECT EAR', perfect.summary.grade === 'PERFECT EAR');
 check('perfect game: best streak 12', perfect.summary.bestStreak === 12);
 check('perfect game: no misses', perfect.summary.missed.length === 0);
-check('perfect game: boss round paid double', perfect.results[11].points === (100 + 25) * 3 * 2);
+check('perfect game: boss round paid double', perfect.results[11].points === (100 + 33) * 3 * 2);
 
 const allWrong = playGame(makeDeck(SETS, 11), (r) => r.options.find((w) => w !== r.target.w));
 check('all-wrong game: 0 correct', allWrong.summary.correct === 0);
