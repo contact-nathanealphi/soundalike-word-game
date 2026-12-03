@@ -98,6 +98,11 @@ const proofText = await page.$eval('.proof-line', (e) => e.textContent);
 const sawStats = ['128', '288', '32', '15'].every((n) => statsText.includes(n)) && proofText.includes('FRESH DECK');
 console.log(`smoke: start stats+proof=${sawStats} (${statsText.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
 await page.click('#start-btn');
+// Round 12: starting hands focus to the type box, so a keyboard
+// player is never left on <body> (audit: focus fell to BODY).
+const startFocus = await page.evaluate(() => document.activeElement?.id);
+const sawStartFocus = startFocus === 'type-input';
+console.log(`smoke: start focus on type box=${sawStartFocus} (${startFocus})`);
 let roundsPlayed = 0;
 let sawCorrect = false;
 let sawWrongWord = false;
@@ -123,7 +128,8 @@ for (let i = 0; i < 12; i++) {
   const clue = await page.$eval('#clue-text', (e) => e.textContent);
   if (clue.includes('hidden')) sawHiddenClue = true;
   if (i === 1) {
-    await page.fill('#type-input', options[0]);
+    // Round 12: a typed answer with sentence punctuation counts.
+    await page.fill('#type-input', `${options[0]}.`);
     await page.press('#type-input', 'Enter');
     sawTyped = true;
   } else if (i === 2) {
@@ -150,6 +156,12 @@ for (let i = 0; i < 12; i++) {
   await page.click('#next-btn');
 }
 await page.waitForSelector('.final-score', { timeout: 3000 });
+// Round 12: results focus sits on a results button, and the
+// covered Next button is hidden (audit: focus stayed on it).
+const resultsFocus = await page.evaluate(() => document.activeElement?.id);
+const nextHidden = await page.$eval('#next-btn', (e) => e.hidden);
+const sawResultsFocus = (resultsFocus === 'revenge-btn' || resultsFocus === 'again-btn') && nextHidden;
+console.log(`smoke: results focus=${resultsFocus} next-hidden=${nextHidden} ok=${sawResultsFocus}`);
 const finalText = await page.$eval('.overlay-card', (e) => e.textContent);
 const finalScore = await page.$eval('.final-score', (e) => e.textContent);
 const shareValue = await page.$eval('#share-text', (e) => e.value);
@@ -248,7 +260,7 @@ if (!sawDaily) throw new Error('daily sound stamp or share line missing');
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();

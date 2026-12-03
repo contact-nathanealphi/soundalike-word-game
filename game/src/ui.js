@@ -51,7 +51,24 @@ const els = {
   ladder: el("streak-ladder"),
   pairLesson: el("pair-lesson"),
   soundBtn: el("sound-btn"),
+  topbar: el("topbar"),
+  timerbar: el("timerbar"),
+  stage: el("stage"),
+  rules: el("rules"),
 };
+
+// While the start/results overlay is up, the game behind it is
+// inert: keyboard focus cannot wander onto covered controls
+// (round-12 audit: 4 tabs to reach Start, results focus sat on
+// the covered Next button). Showing the overlay also hands
+// focus to its primary button; hiding it hands focus back to
+// the round's type box (see startGame/nextRound).
+function setOverlayVisible(visible) {
+  els.overlay.hidden = !visible;
+  for (const node of [els.topbar, els.timerbar, els.stage, els.rules]) {
+    node.inert = visible;
+  }
+}
 
 const TIPS = [
   "Tip: say both spellings out loud — they sound identical. Trust the clue, not your ears.",
@@ -581,8 +598,12 @@ function startGame(gameSeed, dailyDate = null) {
   state.score = 0;
   state.streak = 0;
   state.playing = true;
-  els.overlay.hidden = true;
+  setOverlayVisible(false);
   renderRound();
+  // Hand the keyboard to the round at once: without this, focus
+  // falls to <body> when the overlay hides and a keyboard player
+  // starts blind (round-12 audit).
+  els.typeInput.focus();
 }
 
 // Daily Sound: today's seeded deck (UTC day) — the same twelve
@@ -601,7 +622,7 @@ function startRevenge() {
   state.streak = 0;
   state.index = 0;
   state.playing = true;
-  els.overlay.hidden = true;
+  setOverlayVisible(false);
   renderRound();
   els.typeInput.focus();
 }
@@ -628,7 +649,7 @@ function startEndless() {
   state.endlessRound = makeEndlessRound(SETS, state.endlessRng, state.endlessUsed, 0);
   state.endlessRound.endless = true;
   rememberEndless(state.endlessRound.sound);
-  els.overlay.hidden = true;
+  setOverlayVisible(false);
   renderRound();
   els.typeInput.focus();
 }
@@ -705,7 +726,12 @@ function showResults() {
     </div>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
-  els.overlay.hidden = false;
+  // The Next button belongs to the round just finished; hide it
+  // and move focus onto the results' primary action instead of
+  // leaving focus on a control the overlay covers (round-12).
+  els.nextBtn.hidden = true;
+  setOverlayVisible(true);
+  (el("revenge-btn") ?? el("again-btn")).focus();
   el("again-btn").addEventListener("click", () =>
     startGame(Math.floor(Math.random() * 1e9) + 1),
   );
@@ -750,7 +776,8 @@ function showStart() {
     </div>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
-  els.overlay.hidden = false;
+  setOverlayVisible(true);
+  el("start-btn").focus();
   el("start-btn").addEventListener("click", () => startGame(seed));
   el("daily-btn").addEventListener("click", () => startDaily());
 }

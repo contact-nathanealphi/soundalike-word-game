@@ -27,10 +27,16 @@ function shuffled(items, rng) {
   return copy;
 }
 
-// Typed answers forgive case and apostrophes, so "theyre", "THEY'RE"
-// and "they're" all count as the same spelling card.
+// Typed answers forgive case, apostrophes and stray punctuation
+// around the word, so "theyre", "THEY'RE", "they're" and a
+// sentence-habit "knight." all count as the same spelling card.
+// (Round-12 audit: trailing . , ! ? failed 288/288 typed words.)
 export function normalizePick(text) {
-  return String(text ?? "").trim().toLowerCase().replace(/['’]/g, "");
+  return String(text ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/^[^a-z]+|[^a-z]+$/g, "");
 }
 
 // One round: a set, the word the clue asks for, and the spelling

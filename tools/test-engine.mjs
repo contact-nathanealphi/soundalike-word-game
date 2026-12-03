@@ -149,6 +149,13 @@ const thair = SETS.find((s) => s.sound === 'THAIR');
 const thairRound = { sound: 'THAIR', set: thair, target: thair.words[2], options: thair.words.map((w) => w.w) };
 check('typed theyre counts as they\'re', judgePick(thairRound, 'theyre').correct === true);
 check('typed THEY’RE counts too', judgePick(thairRound, 'THEY’RE').correct === true);
+// Round 12: typed answers also forgive stray punctuation around
+// the word (audit: trailing . , ! ? failed 288/288 typed words).
+check('normalize strips trailing punctuation', normalizePick('Knight.') === 'knight');
+check('normalize strips surrounding punctuation', normalizePick('“knight!”') === 'knight');
+check('typed target with period counts', judgePick(round, `${round.target.w}.`).correct === true);
+check('typed sibling with period stays wrong-word', judgePick(round, `${wrongWord},`).kind === 'wrong-word');
+check('punctuation-only typed stays unknown', judgePick(round, '...').kind === 'unknown');
 
 // Scoring: speed bonus bounds, streak multipliers, boss double,
 // revenge flat points, streak titles.
