@@ -166,9 +166,16 @@ export function makeRevengeRounds(results, seed) {
 // When the wanted tier runs dry deep into a streak, the next
 // hardest tier still unheard steps in — difficulty eases one step
 // at a time instead of dropping straight to the easiest sets left.
+// Once every sound has been heard the library returns, but never
+// the sound just played: usedSounds keeps play order (the caller
+// re-adds each pick), so its last entry is the previous round.
+// The round carries its real clock (15s shrinking to 10s), so the
+// engine and the screen can never disagree about the time left.
 export function makeEndlessRound(sets, rng, usedSounds, streak) {
   const fresh = sets.filter((s) => !usedSounds.has(s.sound));
-  const pool = fresh.length ? fresh : sets;
+  const pool = fresh.length
+    ? fresh
+    : sets.filter((s) => s.sound !== [...usedSounds].pop());
   const tierWanted = streak >= 8 ? 3 : streak >= 4 ? 2 : 1;
   let pickFrom = pool.filter((s) => s.tier === tierWanted);
   for (let t = tierWanted - 1; t >= 1 && !pickFrom.length; t--) {
@@ -176,7 +183,10 @@ export function makeEndlessRound(sets, rng, usedSounds, streak) {
   }
   if (!pickFrom.length) pickFrom = pool;
   const set = pickFrom[Math.floor(rng() * pickFrom.length)];
-  return makeRound(set, rng, { mode: streak >= 6 ? "sentence" : "clue" });
+  return makeRound(set, rng, {
+    mode: streak >= 6 ? "sentence" : "clue",
+    seconds: endlessSeconds(streak),
+  });
 }
 
 export function endlessSeconds(streak) {

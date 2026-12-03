@@ -34,7 +34,7 @@ export const SETS = [
   ] },
   { sound: "TOO", tier: 1, words: [
     { w: "to", clue: "toward a place or person", sentence: "We walked ___ the park." },
-    { w: "too", clue: "also, or more than enough", sentence: "The soup is ___ hot to eat." },
+    { w: "too", clue: "also, or more than enough", sentence: "The soup is ___ hot for lunch." },
     { w: "two", clue: "the number after one", sentence: "She has ___ cats." },
   ] },
   { sound: "BY", tier: 1, words: [

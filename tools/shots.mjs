@@ -164,8 +164,15 @@ console.log(`smoke: fresh-stamp=${sawFreshStamp} boss-stamp=${sawBossStamp} cue=
 
 // Revenge rounds, when the run left misses to avenge.
 let revengePlayed = 0;
+let sawRevengeMeter = false;
 if (await page.$('#revenge-btn')) {
   await page.click('#revenge-btn');
+  // Revenge pays flat +75: its meter must say so (no multiplier
+  // promise) and the streak ladder must stay hidden.
+  const meter = await page.$eval('#streak-meter', (e) => e.textContent);
+  const ladderHidden = await page.$eval('#streak-ladder', (e) => e.hidden);
+  sawRevengeMeter = meter.includes('flat +75') && ladderHidden;
+  console.log(`smoke: revenge meter flat+75 & ladder hidden=${sawRevengeMeter} (${meter.trim().slice(0, 80)})`);
   for (let i = 0; i < 3; i++) {
     const badge = await page.$eval('#round-badge', (e) => e.textContent);
     if (!badge.includes('REVENGE')) break;
@@ -184,6 +191,9 @@ console.log(`smoke: revenge rounds played=${revengePlayed}`);
 await page.click('#endless-btn');
 const endlessBadge = await page.$eval('#round-badge', (e) => e.textContent);
 if (!endlessBadge.includes('ENDLESS')) throw new Error('endless mode did not start');
+const endlessStamp = await page.$eval('#deck-stamp', (e) => e.textContent);
+const sawEndlessStamp = endlessStamp.includes('/128 SOUNDS HEARD');
+console.log(`smoke: endless stamp counted=${sawEndlessStamp} (${endlessStamp.trim()})`);
 await page.click('.option >> nth=0');
 await page.waitForSelector('.feedback-box', { timeout: 3000 });
 await page.click('#next-btn');
@@ -214,7 +224,8 @@ await page.goto(`${base}/index.html`, { waitUntil: 'load' });
 const dailyBtnText = await page.$eval('#daily-btn', (e) => e.textContent);
 const today = new Date();
 const pad = (n) => String(n).padStart(2, '0');
-const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+// Daily Sound runs on the UTC day, so the smoke check does too.
+const todayStr = `${today.getUTCFullYear()}-${pad(today.getUTCMonth() + 1)}-${pad(today.getUTCDate())}`;
 if (!dailyBtnText.includes(todayStr)) throw new Error(`daily button lacks today's date: ${dailyBtnText}`);
 await page.click('#daily-btn');
 const dailyBadge = await page.$eval('#round-badge', (e) => e.textContent);
@@ -237,7 +248,7 @@ if (!sawDaily) throw new Error('daily sound stamp or share line missing');
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();

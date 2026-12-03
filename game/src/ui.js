@@ -12,7 +12,6 @@ import {
   dailySeed,
   makeRevengeRounds,
   makeEndlessRound,
-  endlessSeconds,
   makeRng,
   judgePick,
   judgeTimeout,
@@ -71,12 +70,14 @@ const seed = params.has("seed")
   ? Number(params.get("seed")) || 7
   : Math.floor(Math.random() * 1e9) + 1;
 
-// Today's date as YYYY-MM-DD in the player's own timezone — the
-// Daily Sound seed, so everyone playing today shares one deck.
-function todayStr() {
+// Today's date as YYYY-MM-DD in UTC — the Daily Sound seed. UTC,
+// not the player's local date, so at any instant every player
+// worldwide is on the same Daily deck (local dates span up to
+// three calendar days across timezones).
+function utcTodayStr() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
 const state = {
@@ -91,6 +92,8 @@ const state = {
   endlessUsed: new Set(),
   endlessStreak: 0,
   endlessBest: 0,
+  endlessBestScore: 0, // best endless score of the session, kept across replays
+  revengeScore: 0, // revenge points live here, never in the 12-round score
   endlessScore: 0,
   endlessRound: null,
   endlessOver: false,
@@ -98,6 +101,7 @@ const state = {
   streak: 0,
   secondsLeft: ROUND_SECONDS,
   roundSeconds: ROUND_SECONDS,
+  deadlineMs: 0, // wall-clock deadline of the round in play
   timerId: null,
   answered: false,
   playing: false,
@@ -189,10 +193,14 @@ function badgeText(round) {
 function deckStampText(round) {
   if (state.phase === "revenge") return "REVENGE DECK · HARDEST MISSES FIRST";
   if (state.phase === "endless") {
-    return `ENDLESS · NO REPEATS UNTIL ALL ${libraryStats(SETS).sets} SOUNDS HEARD`;
+    const total = libraryStats(SETS).sets;
+    const heard = state.endlessUsed.size;
+    return heard >= total
+      ? `ENDLESS · ALL ${total} SOUNDS HEARD · SOUNDS RETURN, NEVER TWICE IN A ROW`
+      : `ENDLESS · ${heard}/${total} SOUNDS HEARD · NO REPEATS YET`;
   }
   if (state.dailyDate) {
-    return `DAILY DECK ${state.dailyDate} · SAME 12 SOUNDS FOR ALL PLAYERS`;
+    return `DAILY DECK ${state.dailyDate} (UTC) · SAME 12 SOUNDS FOR ALL PLAYERS`;
   }
   const report = state.report;
   if (!report || !report.hasPrevious) {
@@ -234,12 +242,17 @@ function renderProgress() {
   }
   const title = streakTitle(state.streak);
   const nextMultiplier = state.streak >= 5 ? 3 : state.streak >= 2 ? 2 : 1;
+  // Revenge pays a flat +75 with no streak multiplier, so its meter
+  // says exactly that (and the separate tally) instead of promising
+  // the main game's 2×/3×.
   els.streakMeter.textContent =
-    state.phase === "endless"
-      ? `Endless streak ×${state.endlessStreak} — best ×${state.endlessBest}`
-      : state.streak === 0
-        ? "Streak ×0 — 3 in a row pays double"
-        : `Streak ×${state.streak}${title ? ` · ${title}` : ""} — next correct pays ${nextMultiplier}×`;
+    state.phase === "revenge"
+      ? `Revenge pays a flat +75 per cleared pair · cleared ${state.revengeResults.filter((r) => r.verdict.correct).length}/${state.revengeRounds.length} · +${state.revengeScore} revenge points, tallied separately`
+      : state.phase === "endless"
+        ? `Endless streak ×${state.endlessStreak} — best ×${state.endlessBest}`
+        : state.streak === 0
+          ? "Streak ×0 — 3 in a row pays double"
+          : `Streak ×${state.streak}${title ? ` · ${title}` : ""} — next correct pays ${nextMultiplier}×`;
   els.heardChips.innerHTML = "";
   const chips = state.phase === "revenge" ? [...state.results, ...state.revengeResults] : list;
   const shown = state.phase === "endless" ? chips.slice(-8) : chips;
@@ -259,7 +272,9 @@ function renderProgress() {
 }
 
 function renderHud() {
-  els.score.textContent = String(state.phase === "endless" ? state.endlessScore : state.score);
+  // The HUD score is the 12-round score (the number friends
+  // compare); endless shows its own tally only while it runs.
+  els.score.textContent = String(state.phase === "endless" && state.playing ? state.endlessScore : state.score);
   els.streak.textContent = `×${state.phase === "endless" ? state.endlessStreak : state.streak}`;
   els.round.textContent = !state.playing
     ? `–/${ROUNDS_PER_GAME}`
@@ -317,33 +332,38 @@ function renderRound() {
   els.typeInput.value = "";
   els.typeInput.disabled = false;
   els.tipLine.textContent = TIPS[(state.phase === "endless" ? state.endlessStreak : state.index) % TIPS.length];
-  els.ladder.hidden = false;
+  // The streak ladder advertises the main game's multipliers;
+  // revenge pays flat, so the ladder stays hidden there.
+  els.ladder.hidden = state.phase === "revenge";
   for (const step of els.ladder.querySelectorAll(".ladder-step")) {
     step.classList.toggle("lit", state.streak >= Number(step.dataset.at));
   }
   els.pairLesson.hidden = true;
   els.pairLesson.innerHTML = "";
   state.answered = false;
-  state.roundSeconds = state.phase === "endless" ? endlessSeconds(state.endlessStreak) : round.seconds;
+  state.roundSeconds = round.seconds ?? ROUND_SECONDS;
   state.secondsLeft = state.roundSeconds;
   renderHud();
   renderProgress();
   startClock();
 }
 
+// The clock runs on wall time, not tick counts: each tick derives
+// the time left from a fixed deadline, so a throttled background
+// tab cannot stretch a 20-second round, and returning to the tab
+// re-checks the deadline at once.
+function tickClock() {
+  if (!state.playing || state.answered) return;
+  state.secondsLeft = Math.max(0, (state.deadlineMs - performance.now()) / 1000);
+  renderHud();
+  if (state.secondsLeft <= 0) answer(null);
+}
+
 function startClock() {
   stopClock();
   if (shot) return;
-  state.timerId = setInterval(() => {
-    state.secondsLeft -= 0.2;
-    if (state.secondsLeft <= 0) {
-      state.secondsLeft = 0;
-      renderHud();
-      answer(null);
-      return;
-    }
-    renderHud();
-  }, 200);
+  state.deadlineMs = performance.now() + state.roundSeconds * 1000;
+  state.timerId = setInterval(tickClock, 100);
 }
 
 function stopClock() {
@@ -450,6 +470,7 @@ function answer(pick) {
       // stays the 12-round score, so results and Daily Sound
       // comparisons are never inflated by endless play.
       state.endlessScore += pointsInfo.points;
+      state.endlessBestScore = Math.max(state.endlessBestScore, state.endlessScore);
     } else {
       state.endlessOver = true;
     }
@@ -457,7 +478,9 @@ function answer(pick) {
   } else if (state.phase === "revenge") {
     state.revengeResults.push(entry);
     state.streak = pointsInfo.streak;
-    state.score += pointsInfo.points;
+    // Revenge points are tallied separately, as the results screen
+    // and README state — the 12-round score never absorbs them.
+    state.revengeScore += pointsInfo.points;
   } else {
     state.results.push(entry);
     state.streak = pointsInfo.streak;
@@ -495,7 +518,7 @@ function nextRound() {
     }
     state.endlessRound = makeEndlessRound(SETS, state.endlessRng, state.endlessUsed, state.endlessStreak);
     state.endlessRound.endless = true;
-    state.endlessUsed.add(state.endlessRound.sound);
+    rememberEndless(state.endlessRound.sound);
     renderRound();
     els.typeInput.focus();
     return;
@@ -550,6 +573,8 @@ function startGame(gameSeed, dailyDate = null) {
   state.revengeRounds = [];
   state.revengeResults = [];
   state.endlessBest = 0;
+  state.endlessBestScore = 0;
+  state.revengeScore = 0;
   state.endlessStreak = 0;
   state.endlessScore = 0;
   state.endlessOver = false;
@@ -560,9 +585,9 @@ function startGame(gameSeed, dailyDate = null) {
   renderRound();
 }
 
-// Daily Sound: today's seeded deck — the same twelve sounds for
-// every player today, stamped with the date on the results screen.
-function startDaily(dateStr = todayStr()) {
+// Daily Sound: today's seeded deck (UTC day) — the same twelve
+// sounds for every player worldwide, stamped on the results.
+function startDaily(dateStr = utcTodayStr()) {
   startGame(dailySeed(dateStr), dateStr);
 }
 
@@ -570,11 +595,23 @@ function startRevenge() {
   state.phase = "revenge";
   state.revengeRounds = makeRevengeRounds(state.results, Math.floor(Math.random() * 1e9) + 1);
   state.revengeResults = [];
+  state.revengeScore = 0;
+  // Revenge starts its own streak: the main game's streak (and its
+  // multiplier promise) does not carry into flat-+75 rounds.
+  state.streak = 0;
   state.index = 0;
   state.playing = true;
   els.overlay.hidden = true;
   renderRound();
   els.typeInput.focus();
+}
+
+// Keeps endlessUsed in play order: re-adding a sound moves it to
+// the end, so after the library is heard out the engine can keep
+// the sound just played from coming straight back.
+function rememberEndless(sound) {
+  state.endlessUsed.delete(sound);
+  state.endlessUsed.add(sound);
 }
 
 function startEndless() {
@@ -583,12 +620,14 @@ function startEndless() {
   state.endlessUsed = new Set();
   state.endlessStreak = 0;
   state.endlessScore = 0;
+  // endlessBest and endlessBestScore survive a replay: a second
+  // run can beat the session best, never erase it.
   state.endlessOver = false;
   state.streak = 0;
   state.playing = true;
   state.endlessRound = makeEndlessRound(SETS, state.endlessRng, state.endlessUsed, 0);
   state.endlessRound.endless = true;
-  state.endlessUsed.add(state.endlessRound.sound);
+  rememberEndless(state.endlessRound.sound);
   els.overlay.hidden = true;
   renderRound();
   els.typeInput.focus();
@@ -651,7 +690,7 @@ function showResults() {
     <h2>${summary.grade}</h2>
     <p class="overlay-sub">${summary.note}</p>
     <p class="final-score">${displayScore} of ${summary.maxScore} points</p>
-    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared (+${revengePoints})` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest} (+${state.endlessScore} endless points)` : ""}</p>
+    <p class="final-stats">${summary.correct} of ${ROUNDS_PER_GAME} spellings right · best streak ×${summary.bestStreak}${state.dailyDate ? ` · <span class="daily-stamp">DAILY SOUND ${state.dailyDate}</span>` : ""}${revengeDone ? ` · revenge ${revengeCleared}/${revengeTotal} cleared (+${revengePoints})` : ""}${state.endlessBest ? ` · endless best ×${state.endlessBest} · best endless score ${state.endlessBestScore}` : ""}</p>
     <p class="deck-line">${deckLineText()}</p>
     <div class="recap"><h3>THE PAIRS THAT FOOLED YOU</h3><ul>${recapItems}</ul></div>
     <div class="share-box">
@@ -703,11 +742,11 @@ function showStart() {
       <div class="example-pick bad"><b>night</b> ✗ right sound, wrong word<br><span>the dark hours — not the soldier</span></div>
     </div>
     <p class="stats-strip"><strong>${stats.sets}</strong> sets · <strong>${stats.words}</strong> words · <strong>${stats.triples}</strong> three-way · <strong>${stats.bossTriples}</strong> boss triples<br>12 ramping rounds · FINAL SOUND · Daily Sound · revenge · endless</p>
-    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Round 9 turns tricky, rounds 10–11 hide the clue, and the clock tightens as you climb; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck a day — the same 12 sounds for every player.</p>
+    <p class="overlay-rules"><strong>How to play:</strong> read the sound, the clue and the sentence, then pick the spelling that matches the meaning — click, keys 1–3, or type + Enter. Every card sounds right; only one spelling is. Correct pays 100 + speed bonus, streaks pay 2×/3×. Round 9 turns tricky, rounds 10–11 hide the clue, and the clock tightens as you climb; the FINAL SOUND pays double. Then: your grade, a shareable result, revenge rounds and an endless streak. <strong>Daily Sound</strong> deals one seeded deck per UTC day — the same 12 sounds for every player worldwide.</p>
     <p class="proof-line"><strong>Fresh deck every game:</strong> a new game steers around your last game's 12 sounds — the FRESH DECK stamp reports the repeat count. <strong>Tones:</strong> rising = right, buzz = wrong.</p>
     <div class="start-buttons">
       <button class="big-btn" id="start-btn" type="button">Start — 12 sounds</button>
-      <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${todayStr()}</button>
+      <button class="big-btn alt-btn" id="daily-btn" type="button">Daily Sound — ${utcTodayStr()} (UTC)</button>
     </div>`;
   els.overlay.innerHTML = "";
   els.overlay.append(card);
@@ -717,6 +756,9 @@ function showStart() {
 }
 
 els.nextBtn.addEventListener("click", nextRound);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) tickClock();
+});
 els.typeForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const typed = els.typeInput.value.trim().toLowerCase();

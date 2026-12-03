@@ -362,6 +362,51 @@ check('endless falls back to tier 2 when tier 3 is heard out',
 const tier32Used = new Set(SETS.filter((s) => s.tier >= 2).map((s) => s.sound));
 check('endless falls back to tier 1 only when tiers 3+2 are heard out',
   makeEndlessRound(SETS, makeRng(5), tier32Used, 20).tier === 1);
+// Round-11 fixes: no sentence may contain a sibling spelling
+// ("too" once sat in "...hot to eat", printing its own rival);
+// endless rounds carry their real clock (the engine once said 20s
+// while the screen ran 15s shrinking to 10s); and after all 128
+// sounds are heard, the previous sound never comes straight back.
+let siblingSentenceLeaks = 0;
+for (const s of SETS) {
+  for (const w of s.words) {
+    for (const other of s.words) {
+      if (other !== w && new RegExp(`\\b${other.w.toLowerCase()}\\b`).test(w.sentence.toLowerCase())) siblingSentenceLeaks++;
+    }
+  }
+}
+check('no sentence contains a sibling spelling', siblingSentenceLeaks === 0);
+check('too sentence cannot fit to or two', sentenceOf('too').includes('hot for lunch'));
+let endlessClockOk = true;
+{
+  const clockRng = makeRng(11);
+  const clockUsed = new Set();
+  for (let streak = 0; streak <= 30; streak++) {
+    const r = makeEndlessRound(SETS, clockRng, clockUsed, streak);
+    if (r.seconds !== endlessSeconds(streak)) endlessClockOk = false;
+    clockUsed.add(r.sound);
+  }
+}
+check('endless rounds carry their real clock (15s shrinking to 10s)', endlessClockOk);
+{
+  const exRng = makeRng(99);
+  const exUsed = new Set();
+  const seq = [];
+  let immediate = 0;
+  let prev = null;
+  for (let i = 0; i < 300; i++) {
+    const r = makeEndlessRound(SETS, exRng, exUsed, i);
+    if (r.sound === prev) immediate++;
+    prev = r.sound;
+    seq.push(r.sound);
+    // Play-order bookkeeping, as ui.js does: re-adding moves the
+    // sound to the end of the heard list.
+    exUsed.delete(r.sound);
+    exUsed.add(r.sound);
+  }
+  check('endless hears all 128 sounds before any repeat', new Set(seq.slice(0, 128)).size === 128);
+  check('endless never repeats the previous sound after exhaustion', immediate === 0);
+}
 // New sentences stay uniquely decidable in sentence-only rounds:
 // each marker fits only its own spelling, never its sound-alike.
 check('gambol sentence cannot fit gamble', sentenceOf('gambol').includes('Lambs'));
