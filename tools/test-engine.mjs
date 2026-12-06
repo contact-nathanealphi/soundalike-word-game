@@ -87,13 +87,13 @@ check('bridal/bridle pair present', SETS.some((s) => s.words.map((w) => w.w).joi
 const tierOf = (w) => SETS.find((s) => s.words.some((e) => e.w === w))?.tier;
 check('cache is a tier-2 trap, not warm-up', tierOf('cache') === 2);
 check('hole/whole is tier-1 warm-up', tierOf('hole') === 1);
-check('tier counts stay 37/54/37',
-  SETS.filter((s) => s.tier === 1).length === 37 &&
-  SETS.filter((s) => s.tier === 2).length === 54 &&
-  SETS.filter((s) => s.tier === 3).length === 37);
+check('tier counts stay 45/67/48',
+  SETS.filter((s) => s.tier === 1).length === 45 &&
+  SETS.filter((s) => s.tier === 2).length === 67 &&
+  SETS.filter((s) => s.tier === 3).length === 48);
 const sentenceOf = (w) => SETS.flatMap((s) => s.words).find((e) => e.w === w)?.sentence ?? '';
 check('byte sentence is a whole blank, not a suffix', sentenceOf('byte').includes('eight bits of data'));
-check('guerilla sentence cannot fit gorilla', sentenceOf('guerilla').includes('ambushed the patrol'));
+check('guerrilla sentence cannot fit gorilla', sentenceOf('guerrilla').includes('ambushed the patrol'));
 check('sight sentence cannot fit site', sentenceOf('sight').includes('returned after the operation'));
 // Round-8 sentence audit: every rewritten sentence carries a
 // marker that fits only its own spelling, never a sound-alike,
@@ -102,7 +102,7 @@ check('bridal sentence cannot fit bridle', sentenceOf('bridal').includes('dresse
 check('bridle sentence cannot fit bridal', sentenceOf('bridle').includes("horse's head"));
 check('dear sentence cannot fit deer', sentenceOf('dear').includes('top of the letter'));
 check('cent sentence cannot fit scent or sent', sentenceOf('cent').includes('half a dollar'));
-check('guerilla sentence locks human fighters', sentenceOf('guerilla').includes('unit ambushed'));
+check('guerrilla sentence locks human fighters', sentenceOf('guerrilla').includes('unit ambushed'));
 check('gambol sentence cannot fit gamble', sentenceOf('gambol').includes('kicking their heels'));
 check('waive sentence cannot fit wave', sentenceOf('waive').includes('pays nothing'));
 check('counsel sentence cannot fit council', sentenceOf('counsel').includes('from her lawyer'));
@@ -306,14 +306,15 @@ check('share has 12 squares', [...shareLines[2]].length === 12);
 check('share squares match results', [...shareLines[2]].every((sq, i) => sq === (mixed.results[i].verdict.correct ? '🟩' : '🟥')));
 check('share reports revenge and endless', share.includes('Revenge: 2/3') && share.includes('Endless streak: 7'));
 
-// Round-4/5/7 depth: 128 verified sets (288 words), 32 three-way
-// sets, 15 of them in tier 3 so the FINAL SOUND boss pool stays
-// deep, and the Daily Sound deck — one seeded deck per date.
-check('library holds 128 sets', SETS.length === 128);
-check('library holds 288 words', SETS.reduce((n, s) => n + s.words.length, 0) === 288);
-check('32 three-way sets', SETS.filter((s) => s.words.length === 3).length === 32);
-check('15 tier-3 three-way sets for the boss',
-  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 15);
+// Round-4/5/7 depth, grown in rounds 16-19 and round 117:
+// 160 verified sets (358 words), 38 three-way sets, 18 of them
+// in tier 3 so the FINAL SOUND boss pool stays deep, and the
+// Daily Sound deck — one seeded deck per date.
+check('library holds 160 sets', SETS.length === 160);
+check('library holds 358 words', SETS.reduce((n, s) => n + s.words.length, 0) === 358);
+check('38 three-way sets', SETS.filter((s) => s.words.length === 3).length === 38);
+check('18 tier-3 three-way sets for the boss',
+  SETS.filter((s) => s.tier === 3 && s.words.length === 3).length === 18);
 // Round-7 triple depth: five new three-way sets and three pairs
 // grown into triples. Every new sentence carries a marker that
 // fits only its own spelling, never a sound-alike.
@@ -354,7 +355,7 @@ for (let seed = 1; seed <= 100; seed++) {
   bossesSeen.add(d[11].sound);
   tripleTotal += d.filter((r) => r.set.words.length === 3).length;
 }
-check('all 15 boss triples reachable across 100 decks', bossesSeen.size === 15);
+check('all 18 boss triples reachable across 100 decks', bossesSeen.size === 18);
 check('decks average at least 3.5 three-way sets', tripleTotal >= 350);
 check('no word appears in two sets', allWords.size === SETS.reduce((n, s) => n + s.words.length, 0));
 for (const sound of ['CENSER', 'EWE', 'SEAS']) {
@@ -363,6 +364,40 @@ for (const sound of ['CENSER', 'EWE', 'SEAS']) {
 check('WEATHER grew into a three-way boss set',
   SETS.find((s) => s.sound === 'WEATHER')?.words.map((w) => w.w).join() === 'weather,whether,wether');
 check('sensor sentence cannot fit censor or censer', sentenceOf('sensor').includes('motion'));
+// Round 117 depth: two pairs grown into triples (gnu, whey)
+// and four new three-way sets (DOO, TOAD, KORD, NEED); every
+// new sentence carries a marker that fits only its own spelling.
+check('KNEW grew into a three-way set',
+  SETS.find((s) => s.sound === 'KNEW')?.words.map((w) => w.w).join() === 'knew,new,gnu');
+check('WAY grew into a three-way set',
+  SETS.find((s) => s.sound === 'WAY')?.words.map((w) => w.w).join() === 'way,weigh,whey');
+check('TOAD grew into a three-way set',
+  SETS.find((s) => s.sound === 'TOAD')?.words.map((w) => w.w).join() === 'toad,towed,toed');
+check('gnu sentence cannot fit knew or new', sentenceOf('gnu').includes('zebras'));
+check('whey sentence cannot fit way or weigh', sentenceOf('whey').includes('cheese curds'));
+check('toed sentence cannot fit toad or towed', sentenceOf('toed').includes('sloth'));
+check('guerrilla is the spelling on the card', allWords.has('guerrilla') && !allWords.has('guerilla'));
+check('gorilla sentence cannot fit guerrilla', sentenceOf('gorilla').includes('at the zoo'));
+check('mail sentence cannot fit male', sentenceOf('mail').includes('full of letters'));
+check('DOO is a three-way set',
+  SETS.find((s) => s.sound === 'DOO')?.words.map((w) => w.w).join() === 'do,dew,due');
+check('dew sentence cannot fit do or due', sentenceOf('dew').includes('grass at dawn'));
+check('due sentence cannot fit do or dew', sentenceOf('due').includes('rent is'));
+check('KORD is a three-way set',
+  SETS.find((s) => s.sound === 'KORD')?.words.map((w) => w.w).join() === 'cord,chord,cored');
+check('chord sentence cannot fit cord or cored', sentenceOf('chord').includes('piano'));
+check('cored sentence cannot fit cord or chord', sentenceOf('cored').includes('apples'));
+check('NEED is a three-way set',
+  SETS.find((s) => s.sound === 'NEED')?.words.map((w) => w.w).join() === 'need,knead,kneed');
+check('knead sentence cannot fit need or kneed', sentenceOf('knead').includes('ten minutes'));
+check('kneed sentence cannot fit need or knead', sentenceOf('kneed').includes('until it was smooth'));
+check('read sentence locks the past tense', sentenceOf('read').includes('last night'));
+for (const sound of ['HEER', 'OW-ER', 'WHOSE', 'HAY', 'HI', 'IN', 'BEET', 'MAYN',
+  'DOO', 'HAWL', 'RAP', 'WITCH', 'AIL', 'BAIL', 'BAWL', 'BOR', 'CHIL-EE', 'KREEK',
+  'DOE', 'FUR', 'FOWL', 'TOAD', 'KORD', 'NEED', 'RED', 'KAN-UN', 'KOMPLIMENT',
+  'KUR-UNT', 'GILT', 'MAR-SHUL', 'ROTE', 'RUNG']) {
+  check(`round-117 set ${sound} present`, allSounds.has(sound));
+}
 check('censer sentence cannot fit censor or sensor', sentenceOf('censer').includes('incense smoke'));
 check('ewe sentence cannot fit yew or you', sentenceOf('ewe').includes('nursed her lamb'));
 check('you sentence cannot fit ewe or yew', sentenceOf('you').includes('winner of the raffle'));
@@ -449,7 +484,7 @@ check('endless rounds carry their real clock (15s shrinking to 10s)', endlessClo
     exUsed.delete(r.sound);
     exUsed.add(r.sound);
   }
-  check('endless hears all 128 sounds before any repeat', new Set(seq.slice(0, 128)).size === 128);
+  check('endless hears all 160 sounds before any repeat', new Set(seq.slice(0, 160)).size === 160);
   check('endless never repeats the previous sound after exhaustion', immediate === 0);
 }
 // New sentences stay uniquely decidable in sentence-only rounds:
@@ -496,10 +531,10 @@ check('plain share has no daily line', !share.includes('Daily Sound'));
 // report and verdict cue the UI stamps/captions must be computed
 // from the real sets and decks — never hand-typed claims.
 const stats = libraryStats(SETS);
-check('libraryStats sets = 128', stats.sets === 128);
-check('libraryStats words = 288', stats.words === 288);
-check('libraryStats triples = 32', stats.triples === 32);
-check('libraryStats boss triples = 15', stats.bossTriples === 15);
+check('libraryStats sets = 160', stats.sets === 160);
+check('libraryStats words = 358', stats.words === 358);
+check('libraryStats triples = 38', stats.triples === 38);
+check('libraryStats boss triples = 18', stats.bossTriples === 18);
 check('libraryStats matches SETS length', stats.sets === SETS.length);
 check('libraryStats words recount', stats.words === SETS.reduce((n, s) => n + s.words.length, 0));
 
@@ -512,14 +547,14 @@ for (const seed of [1, 7, 42, 99, 1234]) {
   check(`deckReport seed ${seed}: 12 sounds`, rep.sounds.length === 12);
 }
 const staged = deckReport(makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds), prevSounds);
-check('staged shot deck: boss SEAR', staged.bossSound === 'SEAR');
+check('staged shot deck: boss PRAISE', staged.bossSound === 'PRAISE');
 check('staged shot deck: triples counted', staged.triples === makeDeck(SETS, 7, ROUNDS_PER_GAME, prevSounds).filter((r) => r.set.words.length === 3).length);
 const firstGame = deckReport(makeDeck(SETS, 7), []);
 check('first game: no previous', firstGame.hasPrevious === false && firstGame.bossRepeat === null && firstGame.repeatCount === 0);
 const returning = deckReport(makeDeck(SETS, 7), [makeDeck(SETS, 7)[11].sound, 'ZZZ-NOT-A-SOUND']);
 check('returning boss detected', returning.bossRepeat === true && returning.repeatCount === 1);
 const dailyRep = deckReport(makeDailyDeck(SETS, '2026-12-03'), []);
-check('daily 2026-12-03: boss PRAISE', dailyRep.bossSound === 'PRAISE');
+check('daily 2026-12-03: boss CAR-UT', dailyRep.bossSound === 'CAR-UT');
 check('daily 2026-12-03: 5 three-way sets', dailyRep.triples === 5);
 check('daily report: no freshness claim', dailyRep.hasPrevious === false);
 
@@ -558,8 +593,8 @@ check('cue labels name the frequencies',
       if (m[1].toLowerCase() !== want) articleBad++;
     }
   }
-  check('a/an sentences exist to guard', articleChecked === 30);
-  check('a/an agrees with the sound in all 30 sentences', articleBad === 0);
+  check('a/an sentences exist to guard', articleChecked === 34);
+  check('a/an agrees with the sound in all 34 sentences', articleBad === 0);
 
   // Sentence-opening blanks: the UI capitalizes the filled
   // word; the data side of the guard is that every such

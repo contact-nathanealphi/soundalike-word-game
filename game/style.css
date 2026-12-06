@@ -92,6 +92,10 @@ html, body {
 }
 .hud-label { display: block; font-size: 12px; letter-spacing: 2px; color: var(--muted); font-weight: 700; }
 .hud-value { display: block; font-size: 26px; font-weight: 900; color: var(--amber); }
+/* Every tap target stays at least 44px tall at every width:
+   the floor used to live only in the phone query below,
+   leaving 35.2-42.8px buttons on touch tablets and short
+   landscape screens (round-16 audit). */
 .hud-btn {
   color: var(--amber);
   font-size: 15px;
@@ -99,6 +103,7 @@ html, body {
   letter-spacing: 1px;
   cursor: pointer;
   align-self: stretch;
+  min-height: 44px;
 }
 .hud-btn:hover { border-color: var(--amber); }
 
@@ -207,6 +212,9 @@ html, body {
   text-shadow: 0 4px 0 var(--amber-dark);
   overflow-wrap: anywhere;
 }
+@media (min-width: 721px) and (max-width: 1200px) {
+  #sound-word { font-size: clamp(32px, 5.2vw, 62px); letter-spacing: 2px; }
+}
 #sound-bars { display: flex; gap: 6px; align-items: flex-end; height: 24px; margin: 2px 0 4px; }
 /* Verdict echo: when a tone plays, the bars pulse in the verdict's
    color — the same right/wrong signal, visible with sound off. */
@@ -301,6 +309,7 @@ html, body {
   font-weight: 900;
   letter-spacing: 1px;
   cursor: pointer;
+  min-height: 44px;
 }
 .option:hover:not(:disabled) { border-color: var(--amber); }
 .option .key {
@@ -338,6 +347,7 @@ html, body {
 #type-input {
   flex: 1;
   min-width: 180px;
+  min-height: 44px;
   font-size: 20px;
   padding: 7px 12px;
   border-radius: 10px;
@@ -357,6 +367,7 @@ html, body {
   font-size: 19px;
   font-weight: 900;
   padding: 8px 20px;
+  min-height: 44px;
   border-radius: 10px;
   border: 2px solid var(--amber-dark);
   background: var(--amber);
@@ -504,6 +515,7 @@ html, body {
   font-size: 16px;
   font-weight: 900;
   padding: 6px 16px;
+  min-height: 44px;
   border-radius: 9px;
   border: 2px solid var(--amber-dark);
   background: var(--amber);

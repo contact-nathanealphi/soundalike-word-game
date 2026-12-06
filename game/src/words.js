@@ -99,7 +99,7 @@ const SETS = [
     { w: "not", clue: "a word that makes a sentence negative", sentence: "I am ___ ready yet." },
   ] },
   { sound: "MAIL", tier: 1, words: [
-    { w: "mail", clue: "letters and parcels that get delivered", sentence: "The ___ arrived at noon." },
+    { w: "mail", clue: "letters and parcels that get delivered", sentence: "The ___ arrived at noon, full of letters." },
     { w: "male", clue: "of the sex that is not female", sentence: "The ___ lion has a mane." },
   ] },
   { sound: "SEEN", tier: 1, words: [
@@ -176,6 +176,38 @@ const SETS = [
     { w: "whine", clue: "a long, high complaining sound", sentence: "The puppy let out a ___." },
     { w: "wine", clue: "a drink made from grapes", sentence: "They poured red ___ into the glass." },
   ] },
+  { sound: "HEER", tier: 1, words: [
+    { w: "hear", clue: "to notice sounds with your ears", sentence: "I can ___ the birds outside." },
+    { w: "here", clue: "in this place", sentence: "Come over ___ and sit down." },
+  ] },
+  { sound: "OW-ER", tier: 1, words: [
+    { w: "hour", clue: "sixty minutes of time", sentence: "The bus leaves in one ___." },
+    { w: "our", clue: "belonging to us", sentence: "We painted ___ house blue." },
+  ] },
+  { sound: "WHOSE", tier: 1, words: [
+    { w: "who's", clue: "who is, written short", sentence: "Tell me ___ coming to dinner." },
+    { w: "whose", clue: "belonging to whom", sentence: "She asked ___ coat was on the chair." },
+  ] },
+  { sound: "HAY", tier: 1, words: [
+    { w: "hay", clue: "dried grass fed to farm animals", sentence: "The horses ate the ___ in the barn." },
+    { w: "hey", clue: "a word used to greet someone", sentence: "She waved and called, ___!" },
+  ] },
+  { sound: "HI", tier: 1, words: [
+    { w: "hi", clue: "a short greeting", sentence: "He smiled and said ___ to us." },
+    { w: "high", clue: "far up, or tall", sentence: "The kite flew ___ above the trees." },
+  ] },
+  { sound: "IN", tier: 1, words: [
+    { w: "inn", clue: "a small hotel for travelers", sentence: "The travelers rested at the ___." },
+    { w: "in", clue: "inside a place", sentence: "Put the book ___ the box." },
+  ] },
+  { sound: "BEET", tier: 1, words: [
+    { w: "beet", clue: "a dark red root vegetable", sentence: "She sliced the ___ for the salad." },
+    { w: "beat", clue: "to hit again and again", sentence: "The drummer will ___ the drum loudly." },
+  ] },
+  { sound: "MAYN", tier: 1, words: [
+    { w: "main", clue: "most important", sentence: "The ___ road leads to the city." },
+    { w: "mane", clue: "long hair on a horse's neck", sentence: "The horse shook its long ___." },
+  ] },
   // ---- tier 2: familiar traps that still catch careful readers ----
   { sound: "NITE", tier: 2, words: [
     { w: "knight", clue: "a soldier in armor with a sword", sentence: "The ___ rode to the castle at dawn." },
@@ -196,6 +228,7 @@ const SETS = [
   { sound: "KNEW", tier: 2, words: [
     { w: "knew", clue: "was aware of, in the past", sentence: "She ___ the answer all along." },
     { w: "new", clue: "fresh, not used before", sentence: "He wore his ___ shoes." },
+    { w: "gnu", clue: "a large African antelope with a beard", sentence: "The ___ grazed beside the zebras on the savanna." },
   ] },
   { sound: "PLANE", tier: 2, words: [
     { w: "plane", clue: "a machine that flies", sentence: "The ___ landed safely." },
@@ -317,6 +350,7 @@ const SETS = [
   { sound: "WAY", tier: 2, words: [
     { w: "way", clue: "a route or method of doing something", sentence: "Show me the ___ home." },
     { w: "weigh", clue: "to measure how heavy something is", sentence: "___ the flour before mixing." },
+    { w: "whey", clue: "the watery liquid left when milk curdles", sentence: "The ___ drained from the cheese curds." },
   ] },
   { sound: "PAST", tier: 2, words: [
     { w: "passed", clue: "went by, or succeeded on a test", sentence: "The bus ___ without stopping." },
@@ -406,6 +440,59 @@ const SETS = [
     { w: "wholly", clue: "completely, in every way", sentence: "I ___ agree with your plan." },
     { w: "holey", clue: "full of holes", sentence: "His socks were so ___ that his toes poked out." },
   ] },
+  { sound: "DOO", tier: 2, words: [
+    { w: "do", clue: "to perform an action", sentence: "I will ___ my homework tonight." },
+    { w: "dew", clue: "tiny drops of water on grass", sentence: "The ___ covered the grass at dawn." },
+    { w: "due", clue: "expected or owed at a set time", sentence: "The rent is ___ on Friday." },
+  ] },
+  { sound: "HAWL", tier: 2, words: [
+    { w: "haul", clue: "to pull or carry something heavy", sentence: "The truck will ___ the logs away." },
+    { w: "hall", clue: "a large room or passage", sentence: "The students gathered in the ___." },
+  ] },
+  { sound: "RAP", tier: 2, words: [
+    { w: "wrap", clue: "to cover something with paper", sentence: "Please ___ the gift before the party." },
+    { w: "rap", clue: "to knock quickly, or a music style", sentence: "He gave the door a quick ___." },
+  ] },
+  { sound: "WITCH", tier: 2, words: [
+    { w: "witch", clue: "a woman in stories who casts spells", sentence: "The ___ flew over the moon." },
+    { w: "which", clue: "asking about a choice", sentence: "Tell me ___ color you like best." },
+  ] },
+  { sound: "AIL", tier: 2, words: [
+    { w: "ale", clue: "a kind of beer", sentence: "The inn served ___ in big mugs." },
+    { w: "ail", clue: "to be sick or troubled", sentence: "The old dog began to ___." },
+  ] },
+  { sound: "BAIL", tier: 2, words: [
+    { w: "bale", clue: "a big bundle of hay", sentence: "The farmer stacked each ___ in the field." },
+    { w: "bail", clue: "money paid to leave jail early", sentence: "His family paid his ___." },
+  ] },
+  { sound: "BAWL", tier: 2, words: [
+    { w: "bawl", clue: "to cry loudly", sentence: "The baby began to ___." },
+    { w: "ball", clue: "a round object used in games", sentence: "She kicked the ___ over the fence." },
+  ] },
+  { sound: "BOR", tier: 2, words: [
+    { w: "boar", clue: "a wild pig", sentence: "The ___ charged through the forest." },
+    { w: "bore", clue: "to drill a deep hole", sentence: "They will ___ through the rock." },
+  ] },
+  { sound: "CHIL-EE", tier: 2, words: [
+    { w: "chilly", clue: "a little cold", sentence: "The evening air felt ___." },
+    { w: "chili", clue: "a spicy dish with beans", sentence: "We ate ___ with rice for dinner." },
+  ] },
+  { sound: "KREEK", tier: 2, words: [
+    { w: "creek", clue: "a small stream", sentence: "The ___ ran beside the trail." },
+    { w: "creak", clue: "to make a squeaking sound", sentence: "The old stairs began to ___." },
+  ] },
+  { sound: "DOE", tier: 2, words: [
+    { w: "dough", clue: "soft flour mix for bread", sentence: "She kneaded the ___ on the table." },
+    { w: "doe", clue: "a female deer", sentence: "The ___ hid with her fawn." },
+  ] },
+  { sound: "FUR", tier: 2, words: [
+    { w: "fur", clue: "soft hair on an animal", sentence: "The cat's ___ felt warm." },
+    { w: "fir", clue: "a tall evergreen tree", sentence: "The ___ stayed green all winter." },
+  ] },
+  { sound: "FOWL", tier: 2, words: [
+    { w: "fowl", clue: "a bird kept for eggs or meat", sentence: "The farmer fed each ___ at dawn." },
+    { w: "foul", clue: "dirty, or against the rules", sentence: "The referee called a ___." },
+  ] },
   // ---- tier 3: the sneaky ones — three-way sets and spelling traps ----
   { sound: "PAIR", tier: 3, words: [
     { w: "pair", clue: "two of something that go together", sentence: "He bought a ___ of shoes." },
@@ -460,8 +547,8 @@ const SETS = [
     { w: "colonel", clue: "a senior army officer", sentence: "The ___ inspected the troops." },
   ] },
   { sound: "GER-IL-A", tier: 3, words: [
-    { w: "gorilla", clue: "a very large strong ape", sentence: "The ___ beat its chest." },
-    { w: "guerilla", clue: "a fighter in a small unofficial army", sentence: "The ___ unit ambushed the patrol from the hills." },
+    { w: "gorilla", clue: "a very large strong ape", sentence: "The ___ beat its chest at the zoo." },
+    { w: "guerrilla", clue: "a fighter in a small unofficial army", sentence: "The ___ unit ambushed the patrol from the hills." },
   ] },
   { sound: "PAL-UT", tier: 3, words: [
     { w: "palate", clue: "the roof of the mouth, or sense of taste", sentence: "The spice pleased her ___." },
@@ -570,4 +657,52 @@ const SETS = [
     { w: "rued", clue: "regretted bitterly, in the past", sentence: "He ___ the day he sold the family farm." },
     { w: "rood", clue: "a carved cross or crucifix in a church", sentence: "A carved wooden ___ hung above the church door." },
   ] },
+  { sound: "TOAD", tier: 3, words: [
+    { w: "toad", clue: "a rough-skinned jumping animal", sentence: "The ___ hopped across the garden path." },
+    { w: "towed", clue: "pulled behind a vehicle", sentence: "The truck ___ the broken car away." },
+    { w: "toed", clue: "having a stated number of toes", sentence: "The three-___ sloth hung from the branch." },
+  ] },
+  { sound: "KORD", tier: 3, words: [
+    { w: "cord", clue: "a thick string or rope", sentence: "He tied the box with a ___." },
+    { w: "chord", clue: "notes played together in music", sentence: "She played a soft ___ on the piano." },
+    { w: "cored", clue: "with the center removed", sentence: "She ___ the apples for the pie." },
+  ] },
+  { sound: "NEED", tier: 3, words: [
+    { w: "need", clue: "to require something", sentence: "We ___ more time to finish." },
+    { w: "knead", clue: "to work dough with the hands", sentence: "Please ___ the dough for ten minutes." },
+    { w: "kneed", clue: "worked dough with the hands, in the past", sentence: "She ___ the dough until it was smooth." },
+  ] },
+  { sound: "RED", tier: 3, words: [
+    { w: "red", clue: "the color of ripe tomatoes", sentence: "She wore a ___ dress to the party." },
+    { w: "read", clue: "looked at written words, in the past", sentence: "He ___ the whole book last night." },
+  ] },
+  { sound: "KAN-UN", tier: 3, words: [
+    { w: "cannon", clue: "a large gun that fires shells", sentence: "The old ___ stood by the fort wall." },
+    { w: "canon", clue: "the accepted works of an author", sentence: "Shakespeare's plays are part of the literary ___." },
+  ] },
+  { sound: "KOMPLIMENT", tier: 3, words: [
+    { w: "compliment", clue: "a kind remark of praise", sentence: "She gave him a ___ on his work." },
+    { w: "complement", clue: "something that completes another", sentence: "The sauce was the perfect ___ to the dish." },
+  ] },
+  { sound: "KUR-UNT", tier: 3, words: [
+    { w: "current", clue: "a flow of water or air", sentence: "The river's ___ carried the boat downstream." },
+    { w: "currant", clue: "a small dried grape-like fruit", sentence: "She added each ___ to the cake mix." },
+  ] },
+  { sound: "GILT", tier: 3, words: [
+    { w: "guilt", clue: "the feeling of having done wrong", sentence: "His ___ kept him awake at night." },
+    { w: "gilt", clue: "covered with a thin layer of gold", sentence: "The frame was ___ and shining." },
+  ] },
+  { sound: "MAR-SHUL", tier: 3, words: [
+    { w: "martial", clue: "related to war or soldiers", sentence: "The ___ arts teach discipline." },
+    { w: "marshal", clue: "an officer who keeps order", sentence: "The ___ led the parade." },
+  ] },
+  { sound: "ROTE", tier: 3, words: [
+    { w: "wrote", clue: "put words on paper, in the past", sentence: "She ___ a letter to her friend." },
+    { w: "rote", clue: "learning by repeating from memory", sentence: "He learned the poem by ___." },
+  ] },
+  { sound: "RUNG", tier: 3, words: [
+    { w: "wrung", clue: "twisted and squeezed, in the past", sentence: "She ___ the wet towel dry." },
+    { w: "rung", clue: "a step of a ladder", sentence: "His foot slipped off the ___." },
+  ] },
+
 ];

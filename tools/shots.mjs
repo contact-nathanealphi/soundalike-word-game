@@ -101,7 +101,7 @@ await page.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
 // Start screen proof: computed library numbers + fresh-deck line.
 const statsText = await page.$eval('.stats-strip', (e) => e.textContent);
 const proofText = await page.$eval('.proof-line', (e) => e.textContent);
-const sawStats = ['128', '288', '32', '15'].every((n) => statsText.includes(n)) && proofText.includes('FRESH DECK');
+const sawStats = ['160', '358', '38', '18'].every((n) => statsText.includes(n)) && proofText.includes('FRESH DECK');
 console.log(`smoke: start stats+proof=${sawStats} (${statsText.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
 await page.click('#start-btn');
 // Round 12: starting hands focus to the type box, so a keyboard
@@ -175,6 +175,16 @@ const sawShare = shareValue.includes('SOUNDALIKE') && /🟩|🟥/.test(shareValu
 console.log(`smoke: ${roundsPlayed} rounds played, final ${finalScore.trim()}`);
 console.log(`smoke: correct-feedback=${sawCorrect} wrong-word-feedback=${sawWrongWord} typed=${sawTyped} keyboard=${sawKeyboard}`);
 console.log(`smoke: hard-badge=${sawHardBadge} boss-badge=${sawBossBadge} hidden-clue=${sawHiddenClue} share-text=${sawShare}`);
+const endTargets = await page.evaluate(() => {
+  const out = {};
+  for (const [name, sel] of [['copy-btn', '#copy-btn'], ['again-btn', '#again-btn'], ['endless-btn', '#endless-btn'], ['share-text', '#share-text']]) {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    out[name] = [Math.round(r.height), Math.round(r.width)];
+  }
+  return out;
+});
+const sawEndTargets = Object.values(endTargets).every(([h, w]) => h >= 44 && w >= 44);
+console.log(`smoke: end-card 1280px targets>=44=${sawEndTargets} (${JSON.stringify(endTargets)})`);
 console.log(`smoke: end screen mentions grade: ${/PERFECT EAR|WORDSMITH|SOUND SLEUTH|ECHO ROOKIE|STATIC/.test(finalText)}`);
 const deckLine = await page.$eval('.deck-line', (e) => e.textContent);
 const sawDeckLine = deckLine.includes('Deck: 12 sounds') && deckLine.includes('FINAL SOUND');
@@ -210,7 +220,7 @@ await page.click('#endless-btn');
 const endlessBadge = await page.$eval('#round-badge', (e) => e.textContent);
 if (!endlessBadge.includes('ENDLESS')) throw new Error('endless mode did not start');
 const endlessStamp = await page.$eval('#deck-stamp', (e) => e.textContent);
-const sawEndlessStamp = endlessStamp.includes('/128 SOUNDS HEARD');
+const sawEndlessStamp = endlessStamp.includes('/160 SOUNDS HEARD');
 console.log(`smoke: endless stamp counted=${sawEndlessStamp} (${endlessStamp.trim()})`);
 await page.click('.option >> nth=0');
 await page.waitForSelector('.feedback-box', { timeout: 3000 });
@@ -281,10 +291,12 @@ const startCard = await phonePage.evaluate(() => {
   const card = document.querySelector('.overlay-card');
   const btn = document.getElementById('start-btn').getBoundingClientRect();
   const title = card.querySelector('h2').getBoundingClientRect();
+  const h = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().height);
   return {
     scrollTop: card.scrollTop,
     startVisible: btn.top >= 0 && btn.bottom <= innerHeight,
     titleVisible: title.top >= 0 && title.bottom <= innerHeight,
+    heights: { toggle: h('.sound-toggle'), start: h('#start-btn'), daily: h('#daily-btn') },
   };
 });
 await phonePage.tap('.sound-toggle');
@@ -298,6 +310,7 @@ await phonePage.tap('.sound-toggle');
 await phonePage.waitForTimeout(120);
 const unmutedPressed = await phonePage.evaluate(() => document.querySelector('.sound-toggle').getAttribute('aria-pressed'));
 const sawStartCard = startCard.scrollTop === 0 && startCard.startVisible && startCard.titleVisible
+  && Object.values(startCard.heights).every((h) => h >= 44)
   && mutedState.pressed === 'false' && mutedState.hud === 'SOUND OFF' && mutedState.hudPressed === 'false'
   && unmutedPressed === 'true';
 console.log(`smoke: phone start card top+sticky-start+mute=${sawStartCard} (${JSON.stringify(startCard)} muted=${JSON.stringify(mutedState)})`);
@@ -344,12 +357,47 @@ const tabletCtx = await browser.newContext({ viewport: { width: 768, height: 102
 const tabletPage = await tabletCtx.newPage();
 tabletPage.on('pageerror', (e) => pageErrors.push(`tablet:${String(e)}`));
 await tabletPage.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
+await tabletPage.waitForTimeout(200);
+// Round-16/17 guard: tap targets stay >= 44px tall and wide at
+// tablet width too — the 44px floor used to live only in the
+// phone query, leaving 35.2-42.8px buttons at 768px.
+const measureTargets = (pg, pairs) => pg.evaluate((list) => {
+  const out = {};
+  for (const [name, sel] of list) {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    out[name] = [Math.round(r.height), Math.round(r.width)];
+  }
+  return out;
+}, pairs);
+const tabletStart = await measureTargets(tabletPage, [['sound-toggle', '.sound-toggle'], ['start-btn', '#start-btn'], ['daily-btn', '#daily-btn']]);
 await tabletPage.click('#start-btn');
 await tabletPage.waitForTimeout(200);
+const tabletPlay = await measureTargets(tabletPage, [['option', '.option'], ['type-input', '#type-input'], ['type-go', '#type-go'], ['sound-btn', '#sound-btn']]);
+await tabletPage.click('.option >> nth=0');
+await tabletPage.waitForSelector('#next-btn', { state: 'visible', timeout: 3000 });
+const tabletNext = await measureTargets(tabletPage, [['next-btn', '#next-btn']]);
+const sawTabletTargets = [tabletStart, tabletPlay, tabletNext]
+  .every((m) => Object.values(m).every(([h, w]) => h >= 44 && w >= 44));
+console.log(`smoke: tablet 768px targets>=44=${sawTabletTargets} (start=${JSON.stringify(tabletStart)} play=${JSON.stringify(tabletPlay)} next=${JSON.stringify(tabletNext)})`);
+// Round-18/19 guard: the longest sound labels must stay on ONE
+// line at every width 721-1200 (overflow-wrap:anywhere used to
+// hide a mid-word wrap from the scrollWidth-only check). The
+// round-117 labels KOMPLIMENT/MAR-SHUL/CHIL-EE join the sweep.
+const labelLinesAt = async (pg) => pg.evaluate(() => {
+  const sw = document.getElementById('sound-word');
+  const range = document.createRange();
+  const out = {};
+  for (const label of ['STATIONARY', 'KOMPLIMENT', 'DIS-KREET', 'PRINCIPAL', 'MAR-SHUL', 'CHIL-EE', 'WEATHER', 'ALLOWED', 'COUNSEL']) {
+    sw.textContent = label;
+    range.selectNodeContents(sw);
+    out[label] = range.getClientRects().length;
+  }
+  return out;
+});
 const tabletFit = await tabletPage.evaluate(() => {
   const sw = document.getElementById('sound-word');
   let worst = 0;
-  for (const label of ['STATIONARY', 'PRINCIPAL', 'ALLOWED', 'WEATHER', 'MORNING', 'COUNSEL']) {
+  for (const label of ['STATIONARY', 'KOMPLIMENT', 'PRINCIPAL', 'ALLOWED', 'WEATHER', 'MORNING', 'COUNSEL']) {
     sw.textContent = label;
     worst = Math.max(worst, document.documentElement.scrollWidth - innerWidth);
   }
@@ -357,9 +405,28 @@ const tabletFit = await tabletPage.evaluate(() => {
 });
 const sawTabletFit = tabletFit.overflow <= 0;
 console.log(`smoke: tablet 768px long labels fit=${sawTabletFit} (overflow=${tabletFit.overflow})`);
+const tabletLines = await labelLinesAt(tabletPage);
+let sawLabelLines = Object.values(tabletLines).every((n) => n === 1);
+console.log(`smoke: tablet 768px label lines=${JSON.stringify(tabletLines)} one-line=${sawLabelLines}`);
 await tabletCtx.close();
+for (const w of [740, 1024, 1150]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', (e) => pageErrors.push(`w${w}:${String(e)}`));
+  await pg.goto(`${base}/index.html?seed=42`, { waitUntil: 'load' });
+  await pg.click('#start-btn');
+  await pg.waitForTimeout(200);
+  const lines = await labelLinesAt(pg);
+  const opt = await measureTargets(pg, [['option', '.option'], ['type-input', '#type-input'], ['type-go', '#type-go']]);
+  const ok = Object.values(lines).every((n) => n === 1) && Object.values(opt).every(([h, wd]) => h >= 44 && wd >= 44);
+  sawLabelLines = sawLabelLines && ok;
+  console.log(`smoke: width ${w}px label lines=${JSON.stringify(lines)} targets=${JSON.stringify(opt)} ok=${ok}`);
+  await ctx.close();
+}
 
-await page.goto(`${base}/index.html?seed=16`, { waitUntil: 'load' });
+// Round 117: seed 40 deals YOR with target you're in round 1
+// (seed 16 dealt HOLE after the library grew to 160 sets).
+await page.goto(`${base}/index.html?seed=40`, { waitUntil: 'load' });
 await page.keyboard.press('Tab');
 await page.waitForTimeout(80);
 const focusRing = await page.evaluate(() => {
@@ -524,7 +591,7 @@ console.log(`smoke: daily replay marked practice=${sawDailyReplay} (btn="${r15Da
 console.log(`smoke: external requests=${externalRequests.length} page errors=${pageErrors.length}`);
 if (externalRequests.length) console.error(externalRequests);
 if (pageErrors.length) console.error(pageErrors);
-if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || !sawStartCard || !sawRoundStart || !sawTabletFit || !sawFocusRing || !sawInputGuards || !sawFileBoot || !sawRevengeAfterEndless || !sawPhoneVerdict || !sawPlaceholder || !sawAudioCaption || !sawDailyReplay || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
+if (roundsPlayed !== 12 || !sawTyped || !sawKeyboard || !sawHardBadge || !sawBossBadge || !sawHiddenClue || !sawShare || !sawBreakdown || !endlessEnded || !sawStats || !sawFreshStamp || !sawBossStamp || !sawCue || !sawDeckLine || !sawEndlessStamp || !sawStartFocus || !sawResultsFocus || !sawPhoneFit || !sawStartCard || !sawRoundStart || !sawTabletFit || !sawFocusRing || !sawInputGuards || !sawFileBoot || !sawRevengeAfterEndless || !sawPhoneVerdict || !sawPlaceholder || !sawAudioCaption || !sawDailyReplay || !sawTabletTargets || !sawEndTargets || !sawLabelLines || (revengePlayed > 0 && !sawRevengeMeter)) throw new Error('smoke test incomplete');
 if (externalRequests.length || pageErrors.length) throw new Error('smoke test: external request or page error');
 
 await browser.close();
